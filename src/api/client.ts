@@ -51,7 +51,7 @@ export async function request<T>(path: string, options: { method?: string; body?
       const problem = await response.json().catch(() => ({})) as { detail?: string; title?: string; errorCode?: string; traceId?: string; errors?: Record<string, string[]> }
       if (response.status === 401 && options.token) unauthorizedHandler?.(options.token)
       const validation = problem.errors ? Object.values(problem.errors).flat()[0] : undefined
-      throw new ApiError(response.status, validation ?? problem.detail ?? problem.title ?? 'Không thể xử lý yêu cầu.', problem.errorCode, problem.traceId)
+      throw new ApiError(response.status, validation ?? problem.detail ?? problem.title ?? 'Không thể xử lý yêu cầu.', problem.errorCode ?? coordinatorErrorCode(problem.title), problem.traceId)
     }
     if (response.status === 204) return undefined as T
     return await response.json() as T
@@ -63,6 +63,10 @@ export async function request<T>(path: string, options: { method?: string; body?
     options.signal?.removeEventListener('abort', abort)
   }
 }
+
+// Coordinator V3 trả Problem có mã lỗi chữ hoa ở `title` (vd. "CAPTURE_VERSION_CONFLICT") và không có errorCode.
+// Title thông thường như "Conflict" hay "Bad Request" không khớp mẫu này.
+const coordinatorErrorCode = (title: string | undefined) => title && /^[A-Z][A-Z0-9]*(_[A-Z0-9]+)+$/.test(title) ? title : undefined
 
 export function errorMessage(error: unknown) {
   if (error instanceof ApiError) {

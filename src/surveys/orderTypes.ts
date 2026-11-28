@@ -6,6 +6,8 @@ export type AssignedOrder = {
   status: string; orderVersion: number; requiresBaselineMapping: boolean; farmBoundaryVersionId: string | null
   boundaryCaptureSessionId: string | null; baselineRoutePlanId: string | null
   currentAppointmentId: string | null; currentAppointmentVersion: number | null; currentAppointmentStatus: string | null
+  // V3: mục đích (CAPTURE / DISEASE_CAPTURE) và khung giờ của lịch hiện hành. Bản BE cũ có thể không trả.
+  currentAppointmentPurpose?: string | null; currentAppointmentStartAt?: string | null; currentAppointmentEndAt?: string | null
   createdAt: string; updatedAt: string
 }
 export type OrderScope = {
