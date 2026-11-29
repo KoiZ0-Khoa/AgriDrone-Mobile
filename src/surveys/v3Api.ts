@@ -1,6 +1,6 @@
 import { ApiError, errorMessage, request } from '../api/client'
 import type { Page } from './types'
-import type { ActiveMissionChecklist, AvailableDrone, CaptureNoShowBody, CaptureNoShowResult, CompletePreflightBody, CompletePreflightResult, MissionListItem, PrepareCaptureAttemptBody, PrepareCaptureAttemptResult, V3CaptureAttempt, V3CompleteFlightBody, V3FailFlightBody, V3FlightResult, V3StartFlightBody } from './v3Types'
+import type { ActiveMissionChecklist, AvailableDronesForOrder, CaptureNoShowBody, DroneDetails, CaptureNoShowResult, CompletePreflightBody, CompletePreflightResult, MissionListItem, PrepareCaptureAttemptBody, PrepareCaptureAttemptResult, V3CaptureAttempt, V3CompleteFlightBody, V3FailFlightBody, V3FlightResult, V3StartFlightBody } from './v3Types'
 import { v3ErrorMessages } from './v3Workflow'
 
 const id = encodeURIComponent
@@ -25,10 +25,12 @@ export const failCaptureFlight = (token: string, orderId: string, attemptId: str
 export const recordCaptureNoShow = (token: string, orderId: string, body: CaptureNoShowBody) =>
   request<CaptureNoShowResult>(`${orderPath(orderId)}/capture-appointments/no-show`, { token, method: 'POST', body })
 
-// Giống web: lấy drone trống theo farm trong khung giờ đã xác nhận, rồi lọc theo dịch vụ bằng droneSupportsService.
-export function getAvailableDrones(token: string, farmId: string, window: { startAt: string; endAt: string }, signal?: AbortSignal) {
-  const params = new URLSearchParams({ startAt: window.startAt, endAt: window.endAt, purpose: 'BaselineMapping' })
-  return request<AvailableDrone[]>(`${farmPath(farmId)}/drones/available?${params}`, { token, signal })
+// Khi đơn READY_FOR_CAPTURE và không truyền startAt/endAt, BE tự lấy khung giờ lịch đã xác nhận, kiểm tra cọc đã đủ
+// và chỉ trả drone có đủ khả năng cho dịch vụ đã chốt. 404 khi đơn chưa đủ điều kiện chuẩn bị lần bay.
+export async function getCaptureDrones(token: string, orderId: string, signal?: AbortSignal) {
+  const result = await request<AvailableDronesForOrder>(`${orderPath(orderId)}/drones/available`, { token, signal })
+  if (result?.surveyOrderId?.toLowerCase() !== orderId.toLowerCase() || !Array.isArray(result.drones)) throw new Error('Danh sách drone không khớp đơn. Tải lại.')
+  return result
 }
 
 // Manager không có API lấy một Mission: lật trang danh sách Mission của farm (có giới hạn) và tìm theo id.
@@ -41,6 +43,8 @@ export async function findMission(token: string, farmId: string, missionId: stri
   }
   return null
 }
+export const getFarmDrone = (token: string, farmId: string, droneId: string, signal?: AbortSignal) =>
+  request<DroneDetails>(`${farmPath(farmId)}/drones/${id(droneId)}`, { token, signal })
 export const getPreflightChecklist = (token: string, farmId: string, missionId: string, signal?: AbortSignal) =>
   request<ActiveMissionChecklist>(`${missionPath(farmId, missionId)}/preflight/checklist`, { token, signal })
 export const completePreflight = (token: string, farmId: string, missionId: string, body: CompletePreflightBody, key: string) =>

@@ -23,8 +23,8 @@ export function isCaptureOrder(order: AssignedOrder) {
   return order.currentAppointmentPurpose === 'CAPTURE' || captureOrderStatuses.has(order.status)
 }
 
-function validVersion(value: number | null) {
-  return value !== null && Number.isInteger(value) && value > 0 && value <= 4_294_967_295
+export function validVersion(value: number | null | undefined): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value > 0 && value <= 4_294_967_295
 }
 
 export function canProposeCaptureAppointment(order: AssignedOrder) {

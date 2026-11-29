@@ -18,6 +18,8 @@ export type V3CaptureAttemptHistory = {
 export type V3CaptureAttempt = {
   captureAttemptId: string; attemptIndex: number; status: CaptureAttemptStatus; version: number
   missionId: string | null; parentAttemptId: string | null; parentMissionId: string | null
+  // Có giá trị khi đây là chuyến bay bệnh của COMBO lần đầu (trỏ về chuyến bay bản đồ).
+  mappingSourceAttemptId?: string | null
   startedAt: string | null; endedAt: string | null; history: V3CaptureAttemptHistory[]
   orderVersion?: number | null
 }
@@ -47,6 +49,10 @@ export type AvailableDrone = {
   id: string; code: string; name: string; model: string | null; status: string
   specifications: { capabilities: string[] } | null
 }
+// GET api/system-manager/farms/{farmId}/drones/{droneId}
+export type DroneDetails = { id: string; code: string; name: string; model: string | null; status: string }
+// GET api/v3/system-manager/survey-orders/{orderId}/drones/available
+export type AvailableDronesForOrder = { surveyOrderId: string; farmId: string; purpose: string; startAt: string; endAt: string; drones: AvailableDrone[] }
 export type MissionListItem = {
   id: string; farmId: string; droneId: string; missionCode: string; status: string
   scheduledAt: string | null; scheduledEndAt: string | null; startedAt: string | null; endedAt: string | null; version: number

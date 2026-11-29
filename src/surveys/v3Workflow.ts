@@ -1,15 +1,11 @@
 import { randomUuid, sha256Hex } from './sha256'
+import { validVersion } from './orderWorkflow'
 import type { AssignedOrder } from './orderTypes'
-import type { CaptureAttemptStatus, V3CaptureAttempt, V3OrderStatus, V3ServiceKind } from './v3Types'
+import type { ActiveMissionChecklist, CaptureAttemptStatus, V3CaptureAttempt, V3OrderStatus, V3ServiceKind } from './v3Types'
 
 // Luồng bay V3 cho Manager trên Mobile. Quy tắc lấy theo web (AgriDrone-FE/src/features/surveys/v3Workflow.ts, orderWorkflow.ts).
+// Nhãn trạng thái đơn, isCaptureOrder và validVersion dùng chung từ orderWorkflow.ts.
 
-export const v3OrderStatusLabels: Record<V3OrderStatus, string> = {
-  AWAITING_APPOINTMENT: 'Chờ chốt lịch bay', AWAITING_DEPOSIT: 'Chờ thanh toán cọc', READY_FOR_CAPTURE: 'Sẵn sàng bay', CAPTURING: 'Đang bay',
-  AWAITING_CAPTURE_UPLOAD: 'Chờ tải dữ liệu bay', AWAITING_INPUT_REVIEW: 'Chờ duyệt dữ liệu đầu vào', AWAITING_PROCESSING: 'Chờ xử lý dữ liệu',
-  PROCESSING: 'Đang xử lý và duyệt kết quả', AWAITING_REFLIGHT_DECISION: 'Chờ quyết định bay lại', AWAITING_SETTLEMENT: 'Chờ thanh toán phần còn lại',
-  COMPLETED: 'Hoàn tất', CANCELLED: 'Đã hủy',
-}
 export const v3OrderStageNotices: Partial<Record<V3OrderStatus, { title: string; description: string; web?: boolean }>> = {
   AWAITING_APPOINTMENT: { title: 'Chờ chốt lịch bay', description: 'Đề xuất ngày bay trên web. Owner xác nhận lịch trước khi trả cọc.', web: true },
   AWAITING_DEPOSIT: { title: 'Chờ Owner thanh toán cọc', description: 'Sau khi cọc được xác nhận, đơn chuyển sang bước chuẩn bị lần bay.' },
@@ -22,7 +18,6 @@ export const v3OrderStageNotices: Partial<Record<V3OrderStatus, { title: string;
   AWAITING_REFLIGHT_DECISION: { title: 'Chuyến bay lỗi, chờ quyết định bay lại', description: 'Tạo lần bay lại trên web, hoặc chuyển sang hủy đơn.', web: true },
   AWAITING_SETTLEMENT: { title: 'Chờ Owner thanh toán phần còn lại', description: 'Hóa đơn đã chốt. Kết quả được phát hành cho Owner sau khi đủ tiền.' },
 }
-export const isV3OrderStatus = (status: string): status is V3OrderStatus => Object.hasOwn(v3OrderStatusLabels, status)
 
 export const captureAttemptStatusLabels: Record<CaptureAttemptStatus, string> = {
   PLANNED: 'Đã chuẩn bị', PREFLIGHT_READY: 'Đã kiểm tra trước bay', IN_FLIGHT: 'Đang bay', AWAITING_UPLOAD: 'Chờ tải dữ liệu',
@@ -36,10 +31,42 @@ export const captureAttemptActionLabels: Record<string, string> = {
   ReopenApprovedUpload: 'Mở lại upload để thay bộ dữ liệu đã duyệt', StartProcessing: 'Bắt đầu xử lý', AcceptProcessing: 'Chấp nhận kết quả',
   RequireReflight: 'Yêu cầu bay lại', Cancel: 'Hủy lần bay',
 }
+// BE MissionStatus, JSON SNAKE_CASE_UPPER.
 export const missionStatusLabels: Record<string, string> = {
-  DRAFT: 'Nháp', SCHEDULED: 'Đã lên lịch', IN_PROGRESS: 'Đang bay', FLIGHT_COMPLETED: 'Đã kết thúc bay', UPLOADING: 'Đang tải dữ liệu',
+  DRAFT: 'Nháp', SCHEDULED: 'Đã lên lịch', IN_FLIGHT: 'Đang bay', FLIGHT_COMPLETED: 'Đã kết thúc bay', UPLOADING: 'Đang tải dữ liệu',
   UPLOAD_FAILED: 'Tải dữ liệu lỗi', READY_FOR_PROCESSING: 'Sẵn sàng xử lý', PROCESSING: 'Đang xử lý', PROCESSING_FAILED: 'Xử lý lỗi',
-  AWAITING_REVIEW: 'Chờ duyệt', COMPLETED: 'Hoàn tất', FAILED: 'Bay lỗi', CANCELLED: 'Đã hủy',
+  AWAITING_REVIEW: 'Chờ duyệt', COMPLETED: 'Hoàn tất', FLIGHT_FAILED: 'Bay lỗi', CANCELLED: 'Đã hủy',
+}
+
+// Tiến trình trên màn lần bay: Checklist → Bay → Kết thúc. Lấy theo trạng thái lần bay (nguồn chính) và Mission (checklist).
+export type FlightStepState = 'done' | 'active' | 'todo' | 'failed'
+export type FlightStep = { key: 'checklist' | 'flight' | 'end'; title: string; state: FlightStepState; detail?: string }
+type MissionPreflight = { status?: string; preflightConfirmedAt?: string | null; preflightSuitableForFlight?: boolean | null } | null | undefined
+const afterFlight: readonly CaptureAttemptStatus[] = ['AWAITING_UPLOAD', 'UPLOADED', 'PROCESSING', 'ACCEPTED', 'REFLIGHT_REQUIRED']
+export const preflightCompleted = (mission: MissionPreflight) => !!mission?.preflightConfirmedAt
+export function flightSteps(attempt: Pick<V3CaptureAttempt, 'status' | 'startedAt' | 'endedAt'>, mission: MissionPreflight): FlightStep[] {
+  const { status } = attempt
+  const started = !!attempt.startedAt || status === 'IN_FLIGHT' || status === 'FLIGHT_FAILED' || afterFlight.includes(status)
+  const ended = afterFlight.includes(status)
+  const checklistDone = started || preflightCompleted(mission)
+  const unsuitable = !started && preflightCompleted(mission) && mission?.preflightSuitableForFlight === false
+  const cancelled = status === 'CANCELLED'
+  return [
+    { key: 'checklist', title: 'Checklist trước bay', state: unsuitable ? 'failed' : checklistDone ? 'done' : cancelled ? 'todo' : 'active',
+      detail: unsuitable ? 'Không phù hợp để bay' : checklistDone && !started ? 'Phù hợp để bay' : undefined },
+    { key: 'flight', title: 'Bắt đầu bay', state: started ? 'done' : checklistDone && !unsuitable && !cancelled ? 'active' : 'todo' },
+    { key: 'end', title: 'Kết thúc chuyến bay', state: status === 'FLIGHT_FAILED' ? 'failed' : ended ? 'done' : status === 'IN_FLIGHT' ? 'active' : 'todo',
+      detail: status === 'FLIGHT_FAILED' ? 'Đã báo bay lỗi' : undefined },
+  ]
+}
+// Thông báo cho bước kế tiếp, khi việc còn lại phải làm trên web hoặc lần bay đã kết thúc.
+export function attemptFollowUp(status: CaptureAttemptStatus): { title: string; description: string; error?: boolean } | null {
+  if (status === 'AWAITING_UPLOAD') return { title: 'Tải dữ liệu bay trên web', description: 'Chuyến bay đã kết thúc. Tải ảnh và log bay lên, rồi chốt bộ dữ liệu trên web.' }
+  if (status === 'UPLOADED' || status === 'PROCESSING') return { title: 'Dữ liệu đang được xử lý', description: 'Theo dõi việc duyệt và xử lý dữ liệu trên web.' }
+  if (status === 'ACCEPTED') return { title: 'Lần bay đã được chấp nhận', description: 'Kết quả của lần bay này đã được chấp nhận.' }
+  if (status === 'FLIGHT_FAILED' || status === 'REFLIGHT_REQUIRED') return { error: true, title: status === 'FLIGHT_FAILED' ? 'Chuyến bay lỗi' : 'Cần bay lại', description: 'Tạo lần bay lại hoặc xử lý đơn trên web.' }
+  if (status === 'CANCELLED') return { error: true, title: 'Lần bay đã hủy', description: 'Lần bay này không còn hiệu lực.' }
+  return null
 }
 
 const activeStatuses: readonly CaptureAttemptStatus[] = ['PLANNED', 'PREFLIGHT_READY', 'IN_FLIGHT', 'AWAITING_UPLOAD', 'UPLOADED', 'PROCESSING']
@@ -53,18 +80,14 @@ export function v3ServiceKind(serviceCode: string | null | undefined): V3Service
   return code === 'MAP' || code === 'COMBO' ? code : null
 }
 export const v3ServiceLabels: Record<V3ServiceKind, string> = { MAP: 'Bản đồ và đếm trụ', COMBO: 'Bản đồ và sàng lọc bệnh' }
-export const isV3Order = (order: Pick<AssignedOrder, 'status' | 'surveyServiceCode'>) => isV3OrderStatus(order.status) && v3ServiceKind(order.surveyServiceCode) !== null
 
-// MAP cần BASELINE_MAPPING; COMBO cần thêm PLANT_HEALTH (coordinator kiểm lại khi tạo lần bay).
-export function droneSupportsService(capabilities: readonly string[] | null | undefined, kind: V3ServiceKind | null) {
-  if (!kind) return false
-  const values = new Set((capabilities ?? []).map(value => value.toUpperCase()))
-  return values.has('BASELINE_MAPPING') && (kind === 'MAP' || values.has('PLANT_HEALTH'))
-}
-
-export const validVersion = (value: unknown): value is number => typeof value === 'number' && Number.isSafeInteger(value) && value > 0
+// COMBO lần đầu bay hai chuyến: chuyến bản đồ trước, chuyến bệnh sau. Chuyến bệnh được lên lịch trên web
+// (disease-capture-attempts) và có mappingSourceAttemptId trỏ về chuyến bản đồ. Mobile vẫn làm checklist và bay chuyến bệnh.
+export const isDiseaseCaptureAttempt = (attempt: Pick<V3CaptureAttempt, 'mappingSourceAttemptId'>) => !!attempt.mappingSourceAttemptId
+export const captureAttemptKindLabel = (attempt: Pick<V3CaptureAttempt, 'mappingSourceAttemptId'>) => isDiseaseCaptureAttempt(attempt) ? 'Chuyến bay bệnh' : 'Chuyến bay bản đồ'
 
 // Khung giờ Capture đã xác nhận để chuẩn bị lần bay đầu tiên. Trả null khi chưa đủ điều kiện.
+// Danh sách drone lấy từ GET v3 .../drones/available: BE tự lấy khung giờ này, kiểm tra cọc và lọc drone theo dịch vụ.
 export function capturePreparationWindow(order: AssignedOrder, attempts: readonly V3CaptureAttempt[], now = Date.now()) {
   if (order.status !== 'READY_FOR_CAPTURE' || !v3ServiceKind(order.surveyServiceCode) || attempts.length !== 0 ||
       order.currentAppointmentPurpose !== 'CAPTURE' || order.currentAppointmentStatus !== 'CONFIRMED' ||
@@ -75,9 +98,11 @@ export function capturePreparationWindow(order: AssignedOrder, attempts: readonl
   return Number.isFinite(start) && end > start && end > now ? { startAt, endAt } : null
 }
 
+// BE chỉ nhận vắng mặt cho lịch CAPTURE đã xác nhận và từ chối khi đơn đã có chuyến bay bệnh.
+// Lần bay bản đồ mới ở PLANNED vẫn cho báo vắng mặt (giống web).
 export function canRecordCaptureNoShow(order: AssignedOrder, attempts: readonly V3CaptureAttempt[]) {
-  return order.status === 'READY_FOR_CAPTURE' && !!v3ServiceKind(order.surveyServiceCode) && attempts.length === 0 &&
-    order.currentAppointmentPurpose !== 'DISEASE_CAPTURE' && order.currentAppointmentStatus === 'CONFIRMED' &&
+  return order.status === 'READY_FOR_CAPTURE' && !!v3ServiceKind(order.surveyServiceCode) && !attempts.some(isDiseaseCaptureAttempt) &&
+    order.currentAppointmentPurpose === 'CAPTURE' && order.currentAppointmentStatus === 'CONFIRMED' &&
     !!order.currentAppointmentId && validVersion(order.orderVersion) && validVersion(order.currentAppointmentVersion)
 }
 
@@ -87,6 +112,51 @@ export const canStartCaptureFlight = (orderStatus: string, attempt: V3CaptureAtt
   missionStatus === 'SCHEDULED' && preflightSuitable === true
 export const canEndCaptureFlight = (orderStatus: string, attempt: V3CaptureAttempt | null) =>
   orderStatus === 'CAPTURING' && attempt?.status === 'IN_FLIGHT'
+
+// Bắt đầu, kết thúc, báo lỗi bay qua coordinator V3. BE so phiên bản đơn và lần bay; bắt đầu bay phải nằm trong khung giờ hẹn.
+export type CaptureWindowState = 'before' | 'open' | 'closed' | 'unknown'
+export function captureWindowState(order: Pick<AssignedOrder, 'currentAppointmentStartAt' | 'currentAppointmentEndAt'>, now = Date.now()): CaptureWindowState {
+  const start = Date.parse(order.currentAppointmentStartAt ?? ''), end = Date.parse(order.currentAppointmentEndAt ?? '')
+  if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) return 'unknown'
+  return now < start ? 'before' : now >= end ? 'closed' : 'open'
+}
+function flightExpectation(order: Pick<AssignedOrder, 'orderVersion'>, attempt: Pick<V3CaptureAttempt, 'version' | 'orderVersion'>) {
+  if (!validVersion(order.orderVersion) || !validVersion(attempt.version)) throw new Error('Thiếu phiên bản đơn hoặc lần bay. Kéo xuống để tải lại.')
+  // GET capture-attempts cũng trả phiên bản đơn: khác với danh sách đơn nghĩa là một trong hai đã cũ.
+  if (attempt.orderVersion != null && attempt.orderVersion !== order.orderVersion) throw new Error('Dữ liệu đơn và lần bay chưa khớp. Kéo xuống để tải lại.')
+  return { expectedOrderVersion: order.orderVersion, expectedAttemptVersion: attempt.version }
+}
+export function startFlightBody(order: Pick<AssignedOrder, 'orderVersion'>, attempt: Pick<V3CaptureAttempt, 'version' | 'orderVersion' | 'missionId'>) {
+  if (!attempt.missionId) throw new Error('Lần bay chưa có nhiệm vụ. Kéo xuống để tải lại.')
+  return { ...flightExpectation(order, attempt), missionId: attempt.missionId }
+}
+export function completeFlightBody(order: Pick<AssignedOrder, 'orderVersion'>, attempt: Pick<V3CaptureAttempt, 'version' | 'orderVersion'>, receipt: string, endedAt: string) {
+  return { ...flightExpectation(order, attempt), endedAt, flightCompletedReceipt: requiredText(receipt, 'biên nhận hoàn tất bay') }
+}
+export function failFlightBody(order: Pick<AssignedOrder, 'orderVersion'>, attempt: Pick<V3CaptureAttempt, 'version' | 'orderVersion'>, reason: string, evidence: string, failedAt: string) {
+  return { ...flightExpectation(order, attempt), failedAt, failureReason: requiredText(reason, 'lý do sự cố'), failureIncidentEvidence: requiredText(evidence, 'bằng chứng sự cố') }
+}
+
+// Checklist trước bay (route của Mission). BE: mọi điều kiện bắt buộc phải có câu trả lời, không gửi key lạ,
+// chỉ được "phù hợp để bay" khi mọi câu trả lời là true, ghi chú ≤ 2000 ký tự, deviceCompletedAt theo UTC.
+// Đã nộp rồi thì không nộp lại được với cùng phiên bản checklist, kể cả khi kết quả là không phù hợp.
+export const canCompletePreflight = (attempt: Pick<V3CaptureAttempt, 'status' | 'missionId'> | null | undefined, mission: { status: string; preflightConfirmedAt?: string | null } | null | undefined) =>
+  !!attempt?.missionId && (attempt.status === 'PLANNED' || attempt.status === 'PREFLIGHT_READY') && mission?.status === 'SCHEDULED' && !mission.preflightConfirmedAt
+export const allChecklistPassed = (checklist: ActiveMissionChecklist, answers: Record<string, boolean>) =>
+  checklist.items.length > 0 && checklist.items.every(item => answers[item.key] === true)
+export function preflightPayload(checklist: ActiveMissionChecklist, mission: { version: number }, answers: Record<string, boolean>, suitableForFlight: boolean, notes: string) {
+  if (!validVersion(mission.version)) throw new Error('Thiếu phiên bản nhiệm vụ. Kéo xuống để tải lại.')
+  if (!checklist.definitionId || !Number.isInteger(checklist.versionNumber) || checklist.versionNumber < 1 || !checklist.items.length) throw new Error('Checklist chưa hợp lệ. Tải lại checklist.')
+  const missing = checklist.items.find(item => typeof answers[item.key] !== 'boolean')
+  if (missing) throw new Error(`Chọn Đạt hoặc Không đạt cho "${missing.prompt}".`)
+  if (suitableForFlight && !allChecklistPassed(checklist, answers)) throw new Error('Chỉ chọn "Phù hợp để bay" khi mọi điều kiện đều đạt.')
+  const note = notes.trim()
+  if (note.length > 2000) throw new Error('Ghi chú tối đa 2000 ký tự.')
+  return {
+    expectedMissionVersion: mission.version, checklistDefinitionId: checklist.definitionId, checklistVersion: checklist.versionNumber,
+    answers: Object.fromEntries(checklist.items.map(item => [item.key, answers[item.key]])), suitableForFlight, notes: note || null,
+  }
+}
 
 // Khóa chống gửi trùng cho coordinator V3: cùng nội dung thì giữ operationId và payloadFingerprint (BE trả kết quả cũ),
 // đổi nội dung thì tạo khóa mới. Fingerprint = SHA-256 hex của JSON gửi đi.
@@ -145,4 +215,7 @@ export const v3ErrorMessages: Record<string, string> = {
   'MissionPreflight.AlreadyCompleted': 'Checklist của nhiệm vụ này đã hoàn tất và không sửa được.',
   'MissionPreflight.SuitableAnswersRequired': 'Không thể chọn "Phù hợp để bay" khi còn điều kiện chưa đạt.',
   'MissionPreflight.ConcurrentCompletion': 'Đã có một lượt hoàn tất checklist khác. Tải lại để kiểm tra.',
+  'MissionPreflight.InvalidAnswers': 'Câu trả lời checklist không khớp checklist hiện hành. Tải lại checklist.',
+  'Mission.VersionConflict': 'Nhiệm vụ vừa được cập nhật. Kéo xuống để tải lại rồi thử lại.',
+  'Mission.ConcurrentUpdate': 'Nhiệm vụ vừa được cập nhật. Kéo xuống để tải lại rồi thử lại.',
 }

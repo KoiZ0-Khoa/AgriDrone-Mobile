@@ -14,6 +14,7 @@ import { getFarmContext } from './farmApi'
 import { intakeCoordinate } from './intakeNumbers'
 import { validGuid } from './baseMapWorkflow'
 import { vietnamDateTime } from './schedule'
+import { CaptureFlightSection, captureAttemptsKey } from './CaptureFlights'
 
 export function ManagerOrder() {
   const { orderId = '' } = useLocalSearchParams<{ orderId: string }>()
@@ -26,7 +27,7 @@ function Order({ orderId }: { orderId: string }) {
   const captureOrder = !!query.data && isCaptureOrder(query.data)
   const scope = useQuery({ queryKey: ['manager-scope', orderId], queryFn: ({ signal }) => getOrderScope(token, orderId, signal), enabled: !!query.data && !captureOrder })
   const farm = useQuery({ queryKey: ['manager-farm', query.data?.farmId], queryFn: ({ signal }) => getFarmContext(token, query.data!.farmId, signal), enabled: !!query.data && query.data.status === 'AWAITING_PRICING' })
-  const refresh = async () => { await client.invalidateQueries({ queryKey: ['manager-order', orderId] }); await client.invalidateQueries({ queryKey: ['manager-scope', orderId] }); await client.invalidateQueries({ queryKey: ['manager-orders'] }); await client.invalidateQueries({ queryKey: ['manager-farm'] }) }
+  const refresh = async () => { await client.invalidateQueries({ queryKey: ['manager-order', orderId] }); await client.invalidateQueries({ queryKey: ['manager-scope', orderId] }); await client.invalidateQueries({ queryKey: ['manager-orders'] }); await client.invalidateQueries({ queryKey: ['manager-farm'] }); await client.invalidateQueries({ queryKey: captureAttemptsKey(orderId) }) }
   if (query.isPending) return <Screen><Loading /></Screen>
   if (query.isError) return <Screen><DataError error={query.error} retry={() => { void refresh() }} /></Screen>
   if (!query.data) return <Screen><Empty title="Không tìm thấy đơn được giao" description="Đơn không còn thuộc phân công hiện tại của bạn." /></Screen>
@@ -50,6 +51,7 @@ function Order({ orderId }: { orderId: string }) {
       after: refresh,
     })} /> : null}
     {captureOrder && order.status === 'AWAITING_DEPOSIT' ? <Button secondary title="Cập nhật trạng thái cọc" loading={busy} onPress={() => { void refresh() }} /> : null}
+    {captureOrder ? <CaptureFlightSection token={token} order={order} refreshOrder={refresh} /> : null}
     {!captureOrder ? (scope.isError ? <DataError error={scope.error} retry={() => { void refresh() }} /> : scope.isPending ? <Loading /> : !consistent ? <Notice error title="Dữ liệu đơn đã thay đổi" description="Kéo xuống để tải lại trước khi thao tác." /> : null) : null}
     {canScheduleLegacy ? <Button title={scheduleTitle} disabled={busy} onPress={() => setAction({ title: 'Đề xuất lịch khảo sát', description: 'Giờ Việt Nam (UTC+7). Chủ đơn vị sẽ xác nhận lịch.', fields: [{ key: 'startDate', label: 'Ngày bắt đầu · YYYY-MM-DD', max: 10 }, { key: 'startTime', label: 'Giờ bắt đầu · HH:mm', max: 5 }, { key: 'endDate', label: 'Ngày kết thúc · YYYY-MM-DD', max: 10 }, { key: 'endTime', label: 'Giờ kết thúc · HH:mm', max: 5 }], run: v => proposeAppointment(token, orderId, appointmentBody(order, snapshot!, vietnamDateTime(v.startDate, v.startTime), vietnamDateTime(v.endDate, v.endTime))), after: refresh })} /> : null}
     {!captureOrder && consistent && ['AWAITING_BASELINE_REVIEW', 'PENDING_BOUNDARY_VERIFICATION'].includes(order.status) ? <Button title="Xác minh 4 góc trên ảnh bản đồ" disabled={busy} onPress={() => setAction({ title: 'Xác minh ranh giới', description: 'Đối chiếu ảnh trực giao trên web và nhập 4 góc theo thứ tự quanh nông trại.', fields: [...cornerFields, { key: 'reason', label: 'Ghi chú xác minh', max: 2000 }], run: v => markOrthophotoCorners(token, orderId, orthophotoBody(snapshot!, Array.from({ length: 4 }, (_, i) => ({ longitude: intakeCoordinate(v[`lng${i}`], 'longitude'), latitude: intakeCoordinate(v[`lat${i}`], 'latitude') })), text(v, 'reason'))), after: refresh })} /> : null}
