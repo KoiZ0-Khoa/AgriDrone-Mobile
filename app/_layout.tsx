@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Stack } from 'expo-router'
+import { View } from 'react-native'
 import { StatusBar } from 'expo-status-bar'
 import { useFonts } from 'expo-font'
 import { Inter_400Regular } from '@expo-google-fonts/inter/400Regular'
@@ -8,8 +9,9 @@ import { Inter_600SemiBold } from '@expo-google-fonts/inter/600SemiBold'
 import { Inter_700Bold } from '@expo-google-fonts/inter/700Bold'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { AuthProvider, useAuth } from '../src/auth/AuthProvider'
-import { colors, fonts } from '../src/ui/theme'
+import { colors, fonts, ui } from '../src/ui/theme'
 import { DataError, Loading, Screen } from '../src/ui/components'
+import { ManagerNotificationMonitor } from '../src/surveys/ManagerNotifications'
 import * as SplashScreen from 'expo-splash-screen'
 
 void SplashScreen.preventAutoHideAsync().catch(() => {})
@@ -19,12 +21,17 @@ export default function RootLayout() {
   const [loaded, error] = useFonts({ Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold })
   useEffect(() => { if (loaded || error) void SplashScreen.hideAsync() }, [loaded, error])
   if (!loaded && !error) return null
-  return <QueryClientProvider client={queryClient}><AuthProvider><StatusBar style="dark" /><Navigation /></AuthProvider></QueryClientProvider>
+  return <QueryClientProvider client={queryClient}><AuthProvider><StatusBar style="dark" />
+    <View style={ui.fill}><Navigation /><Notifications /></View>
+  </AuthProvider></QueryClientProvider>
+}
+function Notifications() {
+  return useAuth().session?.role === 'SYSTEM_MANAGER' ? <ManagerNotificationMonitor /> : null
 }
 function Navigation() {
   const { session, ready } = useAuth()
   if (!ready) return <Screen><Loading /></Screen>
-  return <Stack screenOptions={{ contentStyle: { backgroundColor: colors.white }, headerTintColor: colors.ink, headerShadowVisible: false, headerTitleStyle: { fontFamily: fonts.semibold, fontSize: 17 }, headerBackButtonDisplayMode: 'minimal' }}>
+  return <Stack screenOptions={{ orientation: 'portrait', contentStyle: { backgroundColor: colors.white }, headerTintColor: colors.ink, headerShadowVisible: false, headerTitleStyle: { fontFamily: fonts.semibold, fontSize: 17 }, headerBackButtonDisplayMode: 'minimal' }}>
     <Stack.Protected guard={!session}>
       <Stack.Screen name="login" options={{ title: '', headerShown: false }} />
       <Stack.Screen name="register" options={{ title: 'Đăng ký khảo sát' }} />

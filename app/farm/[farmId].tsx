@@ -11,6 +11,7 @@ import { colors, ui } from '../../src/ui/theme'
 import { FarmMap } from '../../src/farms/FarmMap'
 import { farmCoordinate } from '../../src/farms/geo'
 import { FarmEditButton } from '../../src/management/FarmEditButton'
+import { LatestOwnerSurvey } from '../../src/surveys/OwnerSurveyResult'
 
 const ZoneCard = memo(function ZoneCard({ zone }: { zone: Zone }) {
   return <Pressable accessibilityRole="button" accessibilityLabel={`Xem khu vực ${zone.name}`} onPress={() => router.push(`/farm/${zone.farmId}/zone/${zone.zoneId}`)} style={({ pressed }) => [styles.zone, pressed && ui.pressed]}><View style={ui.grow}><Text style={ui.kicker}>{zone.code}</Text><Text style={ui.heading}>{zone.name}</Text><Text style={ui.muted}>{formatArea(zone.areaHectares)}</Text></View><Status active={isActive(zone.status)} /><Icon name="chevron-forward" color={colors.ink} size={18} /></Pressable>
@@ -27,7 +28,12 @@ export default function FarmScreen() {
   const coordinate = farmCoordinate(data)
   return <FlashList style={ui.fill} contentInsetAdjustmentBehavior="automatic" contentContainerStyle={ui.page} data={zones.data ?? []} keyExtractor={zone => zone.zoneId} renderItem={renderItem}
     refreshControl={<RefreshControl refreshing={farm.isRefetching || zones.isRefetching} onRefresh={() => { void farm.refetch(); void zones.refetch() }} tintColor={colors.mint} />}
-    ListHeaderComponent={<View style={ui.stack}><Heading eyebrow={data.code} title={data.name} description={data.address ?? 'Thông tin nông trại và các khu vực canh tác.'} /><Status active={isActive(data.status)} />{coordinate ? <View style={styles.map}><FarmMap farms={[data]} selectedId={data.id} /></View> : null}<View><Text style={ui.heading}>Thông tin nông trại</Text><Detail label="Diện tích" value={formatArea(data.areaHectares)} /><Detail label="Ngày tạo" value={formatDate(data.createdAt)} /><Detail label="Vị trí" value={coordinate ? `${coordinate.latitude.toFixed(6)}, ${coordinate.longitude.toFixed(6)}` : 'Chưa cập nhật'} /><Detail label="Ranh giới" value={data.boundary ? 'Đã thiết lập' : 'Chưa thiết lập'} /></View>
+    ListHeaderComponent={<View style={ui.stack}>
+      <Heading eyebrow={data.code} title={data.name} description={data.address ?? 'Thông tin nông trại và các khu vực canh tác.'} />
+      <Status active={isActive(data.status)} />
+      {session?.role === 'OWNER' ? <LatestOwnerSurvey farmId={data.id} /> : null}
+      {coordinate ? <View style={styles.map}><FarmMap farms={[data]} selectedId={data.id} /></View> : null}
+      <View><Text style={ui.heading}>Thông tin nông trại</Text><Detail label="Diện tích" value={formatArea(data.areaHectares)} /><Detail label="Ngày tạo" value={formatDate(data.createdAt)} /><Detail label="Vị trí" value={coordinate ? `${coordinate.latitude.toFixed(6)}, ${coordinate.longitude.toFixed(6)}` : 'Chưa cập nhật'} /><Detail label="Ranh giới" value={data.boundary ? 'Đã thiết lập' : 'Chưa thiết lập'} /></View>
       <FarmEditButton farm={data} />
       {session?.role === 'OWNER' ? <Button title="Đăng ký khảo sát nông trại" onPress={() => router.push({ pathname: '/surveys/request', params: { farmId } })} /> : null}
       <View style={ui.spread}><Text style={ui.heading}>Khu vực canh tác</Text><Text style={ui.muted}>{zones.data?.length ?? '—'} khu vực</Text></View>{zones.isError ? <DataError error={zones.error} retry={() => { void zones.refetch() }} /> : null}

@@ -9,6 +9,7 @@ import { ui } from '../ui/theme'
 import { getAssignedFarms, getAssignedOrders } from './api'
 import { RecordCard, SurveyAccess } from './components'
 import { orderStatusLabel } from './orderWorkflow'
+import { ManagerNotificationBell } from './ManagerNotifications'
 
 export function ManagerHome({ farmsOnly = false }: { farmsOnly?: boolean }) {
   return <SafeAreaView edges={['top']} style={ui.fill}><SurveyAccess manager><ManagerDashboard farmsOnly={farmsOnly} /></SurveyAccess></SafeAreaView>
@@ -21,7 +22,9 @@ function ManagerDashboard({ farmsOnly }: { farmsOnly: boolean }) {
   const refresh = () => { void farms.refetch(); if (!farmsOnly) void orders.refetch() }
   const visible = farms.data?.filter(farm => `${farm.name} ${farm.address ?? ''}`.toLocaleLowerCase('vi-VN').includes(search.trim().toLocaleLowerCase('vi-VN'))) ?? []
   return <Screen refreshControl={<RefreshControl refreshing={farms.isRefetching || orders.isRefetching} onRefresh={refresh} />}>
-    <Heading title={farmsOnly ? 'Nông trại phụ trách' : 'Công việc của bạn'} />
+    <View style={ui.spread}><View style={ui.grow}><Heading title={farmsOnly ? 'Nông trại phụ trách' : 'Công việc của bạn'} /></View>
+      {!farmsOnly ? <ManagerNotificationBell /> : null}
+    </View>
     {!farmsOnly ? <><View style={[ui.card, ui.smallStack]}><Text style={ui.heading}>{farms.data?.length ?? '—'} nông trại</Text><Text style={ui.muted}>{orders.data?.totalCount ?? '—'} đơn khảo sát</Text></View><Button title="Xem đơn khảo sát" icon="calendar-outline" onPress={() => router.push('/work')} /></> : null}
     <Field label="Tìm nông trại" placeholder="Tên hoặc địa chỉ" value={search} onChangeText={setSearch} />
     {farms.isPending ? <Loading /> : farms.isError ? <DataError error={farms.error} retry={refresh} /> : visible.length ? visible.map(farm => <RecordCard key={farm.farmId} title={farm.name} description={farm.address ?? undefined} note={formatArea(farm.areaHectares)} onPress={() => router.push(`/manager/farms/${farm.farmId}`)} />) : <Empty title={search ? 'Không tìm thấy nông trại' : 'Chưa có nông trại được giao'} />}

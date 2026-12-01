@@ -9,6 +9,7 @@ import { Button, DataError, Empty, Heading, Loading, Screen } from '../ui/compon
 import { getAssignedOrders, getOwnerOrders } from './api'
 import { dateTime, PageButtons, RecordCard, SurveyAccess } from './components'
 import { orderStatusLabel } from './orderWorkflow'
+import { ManagerNotificationBell } from './ManagerNotifications'
 
 export function OrdersList({ manager = false }: { manager?: boolean }) { return <SafeAreaView edges={['top']} style={ui.fill}><SurveyAccess manager={manager}><List manager={manager} /></SurveyAccess></SafeAreaView> }
 function List({ manager }: { manager: boolean }) {
@@ -16,7 +17,9 @@ function List({ manager }: { manager: boolean }) {
   const [page, setPage] = useState(1)
   const query = useQuery({ queryKey: [manager ? 'manager-orders' : 'owner-orders', page], queryFn: async ({ signal }) => manager ? getAssignedOrders(token, page, signal) : getOwnerOrders(token, page, '', signal) })
   return <Screen refreshControl={<RefreshControl refreshing={query.isRefetching} onRefresh={() => { void query.refetch() }} />}>
-    <Heading title={manager ? 'Khảo sát được giao' : 'Đơn khảo sát'} />
+    <View style={ui.spread}><View style={ui.grow}><Heading title={manager ? 'Khảo sát được giao' : 'Đơn khảo sát'} /></View>
+      {manager ? <ManagerNotificationBell /> : null}
+    </View>
     {!manager ? <Button title="Đăng ký nông trại mới" onPress={() => router.push('/surveys/request')} /> : null}
     {query.isPending ? <Loading /> : query.isError ? <DataError error={query.error} retry={() => { void query.refetch() }} /> : query.data.items.length ? <View style={ui.stack}>
       {query.data.items.map(order => {

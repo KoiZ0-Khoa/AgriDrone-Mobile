@@ -6,7 +6,7 @@ if (production && !process.env.EXPO_PUBLIC_API_URL?.startsWith('https://')) {
 }
 const config: ExpoConfig = {
   name: 'AgriDrone', slug: 'agridrone-mobile', scheme: 'agridrone', version: '1.0.0',
-  orientation: 'portrait', userInterfaceStyle: 'light',
+  orientation: 'default', userInterfaceStyle: 'light',
   extra: { androidMapsConfigured: Boolean(process.env.GOOGLE_MAPS_ANDROID_API_KEY) },
   icon: './assets/agridrone-icon.png',
   ios: {

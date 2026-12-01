@@ -44,6 +44,8 @@ function Order({ orderId }: { orderId: string }) {
       <OrderStatus label={orderStatusLabel(order.status)} />
     </View>
     <View style={[ui.card, ui.smallStack]}><Detail label="Lịch hẹn" value={rescheduling ? 'Có yêu cầu đổi lịch' : appointmentStatusLabels[order.currentAppointmentStatus ?? ''] ?? 'Chưa có lịch'} /><Button secondary title="Xem nông trại" onPress={() => router.push(`/manager/farms/${order.farmId}`)} /></View>
+    <Button title="Xem bản đồ khảo sát" icon="map-outline" secondary
+      onPress={() => router.push({ pathname: '/manager/farms/[farmId]/survey-map', params: { farmId: order.farmId, orderId } })} />
     {captureOrder && canProposeCaptureAppointment(order) ? <Button title={scheduleTitle} disabled={busy} onPress={() => setAction({
       title: scheduleTitle,
       fields: [{ key: 'scheduledDate', label: 'Ngày khảo sát (YYYY-MM-DD)', max: 10 }],

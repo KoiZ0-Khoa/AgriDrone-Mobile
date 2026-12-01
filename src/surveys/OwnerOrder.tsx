@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useLocalSearchParams } from 'expo-router'
+import { router, useLocalSearchParams } from 'expo-router'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { AppState, RefreshControl, StyleSheet, Text, View } from 'react-native'
 import * as Linking from 'expo-linking'
@@ -47,6 +47,8 @@ function Order({ orderId }: { orderId: string }) {
       <Heading title={order.farmName} description={order.serviceName} />
       <OrderStatus label={orderStatusLabel(order.status)} />
     </View>
+    {order.status === 'COMPLETED' ? <Button title="Xem kết quả khảo sát" icon="map-outline"
+      onPress={() => router.push({ pathname: '/surveys/results/[orderId]', params: { orderId } })} /> : null}
     <View style={ui.card}><Text style={ui.heading}>Lịch khảo sát</Text>{appointment ? <>
       <Text style={ui.muted}>{[appointment.purpose === 'DISEASE_CAPTURE' ? 'Bay sàng lọc bệnh' : null, appointmentStatusLabels[appointment.status]].filter(Boolean).join(' · ') || 'Đang cập nhật lịch'}</Text>
       <View><Detail label="Bắt đầu" value={dateTime(appointment.startAt)} /><Detail label="Kết thúc" value={dateTime(appointment.endAt)} /></View>
