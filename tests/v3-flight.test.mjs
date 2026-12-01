@@ -75,16 +75,6 @@ test('flight gates: start needs a scheduled mission with a suitable checklist; e
   assert.equal(flow.canEndCaptureFlight('CAPTURING', null), false)
 })
 
-test('no-show needs a confirmed CAPTURE appointment and no disease attempt; a planned map attempt still allows it', () => {
-  assert.equal(flow.canRecordCaptureNoShow(order(), []), true)
-  assert.equal(flow.canRecordCaptureNoShow(order(), [attempt()]), true)
-  assert.equal(flow.canRecordCaptureNoShow(order(), [attempt({ status: 'PROCESSING' }), attempt({ captureAttemptId: 'd', attemptIndex: 2, mappingSourceAttemptId: attemptId })]), false)
-  assert.equal(flow.canRecordCaptureNoShow(order({ currentAppointmentPurpose: 'DISEASE_CAPTURE' }), []), false)
-  assert.equal(flow.canRecordCaptureNoShow(order({ currentAppointmentPurpose: null }), []), false)
-  assert.equal(flow.canRecordCaptureNoShow(order({ currentAppointmentStatus: 'RESCHEDULE_REQUESTED' }), []), false)
-  assert.equal(flow.canRecordCaptureNoShow(order({ status: 'CAPTURING' }), []), false)
-})
-
 test('helpers: active attempt, disease attempt label, shared uint version check, required text', () => {
   assert.equal(flow.activeCaptureAttempt([attempt({ status: 'FLIGHT_FAILED' }), attempt({ captureAttemptId: 'b', attemptIndex: 2, status: 'IN_FLIGHT' })]).captureAttemptId, 'b')
   assert.equal(flow.activeCaptureAttempt([attempt({ status: 'ACCEPTED' })]), null)
@@ -185,7 +175,6 @@ test('V3 API uses the coordinator routes, bodies and Idempotency-Key for preflig
   await api.startCaptureFlight('t', orderId, attemptId, { missionId, expectedOrderVersion: 7, expectedAttemptVersion: 3, ...identity })
   await api.completeCaptureFlight('t', orderId, attemptId, { expectedOrderVersion: 8, expectedAttemptVersion: 4, endedAt: 'e', flightCompletedReceipt: 'ok', ...identity })
   await api.failCaptureFlight('t', orderId, attemptId, { expectedOrderVersion: 8, expectedAttemptVersion: 4, failedAt: 'f', failureReason: 'r', failureIncidentEvidence: 'ev', ...identity })
-  await api.recordCaptureNoShow('t', orderId, { appointmentId, expectedOrderVersion: 7, expectedAppointmentVersion: 2, occurredAt: 'o', reason: 'r', evidenceReference: 'e', ...identity })
   assert.equal((await api.getCaptureDrones('t', orderId)).drones[0].id, droneId)
   assert.equal((await api.findMission('t', farmId, missionId)).version, 4)
   await api.getPreflightChecklist('t', farmId, missionId)
@@ -194,13 +183,13 @@ test('V3 API uses the coordinator routes, bodies and Idempotency-Key for preflig
   assert.deepEqual(calls.map(call => `${call.method} ${call.path}`), [
     `GET ${base}/capture-attempts`, `POST ${base}/capture-attempts`,
     `POST ${base}/capture-attempts/${attemptId}/start`, `POST ${base}/capture-attempts/${attemptId}/complete-flight`, `POST ${base}/capture-attempts/${attemptId}/fail-flight`,
-    `POST ${base}/capture-appointments/no-show`, `GET ${base}/drones/available`,
+    `GET ${base}/drones/available`,
     `GET /api/system-manager/farms/${farmId}/missions`, `GET /api/system-manager/farms/${farmId}/missions`,
     `GET /api/system-manager/farms/${farmId}/missions/${missionId}/preflight/checklist`, `POST /api/system-manager/farms/${farmId}/missions/${missionId}/preflight`,
   ])
   assert.deepEqual(calls[1].body, { droneId, expectedOrderVersion: 7, operationId: 'op', payloadFingerprint: 'fp' })
   assert.equal(calls[2].body.missionId, missionId)
-  assert.equal(calls[6].search, '', 'BE takes the confirmed appointment window when no startAt/endAt is sent')
+  assert.equal(calls[5].search, '', 'BE takes the confirmed appointment window when no startAt/endAt is sent')
   assert.equal(calls.at(-1).headers['Idempotency-Key'], 'key-1')
   assert.equal(calls.at(-1).headers.Authorization, 'Bearer t')
 })

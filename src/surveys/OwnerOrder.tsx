@@ -8,13 +8,14 @@ import { Button, DataError, Detail, Empty, Heading, Loading, Notice, Screen } fr
 import { colors, fonts, ui } from '../ui/theme'
 import { ActionModal } from '../management/ActionModal'
 import type { Action } from '../management/actions'
-import { confirmOwnerAppointment, getOwnerOrder, getPaymentHistory, initiatePayment, requestOwnerReschedule } from './api'
-import { canConfirmOwnerAppointment, canInitiateOwnerPayment, canRescheduleOwnerAppointment, ownerAppointmentBody, ownerPaymentBody, ownerOrderFingerprint } from './ownerOrderWorkflow'
-import { appointmentStatusLabels, orderStatusLabel, surveyServiceLabels } from './orderWorkflow'
+import { confirmOwnerAppointment, getOwnerOrder, getPaymentHistory, initiateDepositCheckout, requestOwnerReschedule } from './api'
+import { canConfirmOwnerAppointment, canInitiateOwnerDeposit, canRescheduleOwnerAppointment, ownerAppointmentBody, ownerDepositBody, ownerOrderFingerprint, rescheduleReason } from './ownerOrderWorkflow'
+import { appointmentStatusLabels, orderStatusLabel } from './orderWorkflow'
 import { paymentCheckoutUrl, paymentIsPaid, paymentPurposeLabels, paymentStatusLabels, money } from './paymentWorkflow'
 import type { PaymentSession } from './orderTypes'
 import { dateTime, OrderStatus, SurveyAccess } from './components'
 import { validGuid } from './baseMapWorkflow'
+import { OwnerInvoice, ownerInvoiceKey } from './OwnerInvoice'
 
 export function OwnerOrder() {
   const { orderId = '' } = useLocalSearchParams<{ orderId: string }>()
@@ -26,7 +27,7 @@ function Order({ orderId }: { orderId: string }) {
   const queryKey = ['owner-order', orderId]
   const query = useQuery({ queryKey, queryFn: ({ signal }) => getOwnerOrder(token, orderId, signal) })
   const history = useQuery({ queryKey: ['owner-payments', orderId], queryFn: ({ signal }) => getPaymentHistory(token, orderId, signal), refetchInterval: result => result.state.data?.payments.some(item => ['PENDING', 'PROCESSING'].includes(item.status)) ? 15000 : false })
-  const refresh = async () => { setLinkError(null); await Promise.all([query.refetch(), history.refetch(), client.invalidateQueries({ queryKey: ['owner-orders'] })]) }
+  const refresh = async () => { setLinkError(null); await Promise.all([query.refetch(), history.refetch(), client.invalidateQueries({ queryKey: ['owner-orders'] }), client.invalidateQueries({ queryKey: ownerInvoiceKey(orderId) })]) }
   useEffect(() => {
     const listener = AppState.addEventListener('change', state => { if (state === 'active') { void client.invalidateQueries({ queryKey }); void client.invalidateQueries({ queryKey: ['owner-payments', orderId] }) } })
     return () => listener.remove()
@@ -43,20 +44,20 @@ function Order({ orderId }: { orderId: string }) {
   }
   return <Screen refreshControl={<RefreshControl refreshing={busy} onRefresh={() => { void refresh() }} />}>
     <View style={ui.smallStack}>
-      <Heading title={order.farmName} description={surveyServiceLabels[order.serviceType ?? '']} />
+      <Heading title={order.farmName} description={order.serviceName} />
       <OrderStatus label={orderStatusLabel(order.status)} />
     </View>
     <View style={ui.card}><Text style={ui.heading}>Lịch khảo sát</Text>{appointment ? <>
-      <Text style={ui.muted}>{[appointment.purpose === 'BASELINE_MAPPING' ? 'Bản đồ nền' : null, appointmentStatusLabels[appointment.status]].filter(Boolean).join(' · ') || 'Đang cập nhật lịch'}</Text>
+      <Text style={ui.muted}>{[appointment.purpose === 'DISEASE_CAPTURE' ? 'Bay sàng lọc bệnh' : null, appointmentStatusLabels[appointment.status]].filter(Boolean).join(' · ') || 'Đang cập nhật lịch'}</Text>
       <View><Detail label="Bắt đầu" value={dateTime(appointment.startAt)} /><Detail label="Kết thúc" value={dateTime(appointment.endAt)} /></View>
       {appointment.status === 'PROPOSED' && Date.parse(appointment.endAt) <= Date.now() ? <Notice title="Lịch đã hết hạn" description="Gửi yêu cầu đổi lịch để chọn thời gian mới." /> : null}
       {canConfirmOwnerAppointment(order) ? <Button title="Xác nhận lịch" disabled={busy} onPress={() => setAction({ title: 'Xác nhận lịch khảo sát', description: `${dateTime(appointment.startAt)} – ${dateTime(appointment.endAt)}`, fields: [], run: async () => { assertCurrent(); await confirmOwnerAppointment(token, orderId, appointment.appointmentId, ownerAppointmentBody(order)) }, after: refresh })} /> : null}
-      {canRescheduleOwnerAppointment(order, history.data) ? <Button secondary title="Yêu cầu đổi lịch" disabled={busy} onPress={() => setAction({ title: 'Yêu cầu đổi lịch', fields: [{ key: 'reason', label: 'Lý do và thời gian bạn mong muốn', kind: 'multiline', max: 2000 }], run: async v => { assertCurrent(); await requestOwnerReschedule(token, orderId, appointment.appointmentId, { ...ownerAppointmentBody(order), reason: v.reason.trim() }) }, after: refresh })} /> : null}
+      {canRescheduleOwnerAppointment(order) ? <Button secondary title="Yêu cầu đổi lịch" disabled={busy} onPress={() => setAction({ title: 'Yêu cầu đổi lịch', fields: [{ key: 'reason', label: 'Lý do và thời gian bạn mong muốn', kind: 'multiline', max: 1000 }], run: async v => { assertCurrent(); await requestOwnerReschedule(token, orderId, appointment.appointmentId, { ...ownerAppointmentBody(order), reason: rescheduleReason(v.reason) }) }, after: refresh })} /> : null}
     </> : <Text style={ui.muted}>Chưa có lịch hẹn.</Text>}</View>
-    <View style={[ui.card, ui.smallStack]}><Text style={ui.heading}>Chi phí</Text><View><Detail label="Tiền cọc" value={money(order.depositAmount, order.currency)} /><Detail label="Tổng chi phí" value={money(order.totalAmount, order.currency)} /><Detail label="Còn phải trả" value={money(order.remainingAmount, order.currency)} /></View></View>
+    <OwnerInvoice token={token} order={order} busy={busy} refresh={refresh} />
     <View style={ui.card}><Text style={ui.heading}>Thanh toán</Text><Button secondary title="Kiểm tra trạng thái" loading={busy} onPress={() => { void refresh() }} />
       {history.isPending ? <Loading /> : history.isError ? <DataError error={history.error} retry={() => { void history.refetch() }} /> : null}
-      {canInitiateOwnerPayment(order, history.data) ? <Button title={order.status === 'AWAITING_BASELINE_DEPOSIT' ? 'Thanh toán tiền cọc' : 'Thanh toán phần còn lại'} disabled={busy} onPress={() => setAction({ title: 'Chuẩn bị thanh toán', description: 'Sau khi xác nhận, mở trang thanh toán để tiếp tục.', fields: [], run: async () => { assertCurrent(); const latest = client.getQueryData<typeof history.data>(['owner-payments', orderId]); const result = await initiatePayment(token, orderId, ownerPaymentBody(order, latest)); paymentCheckoutUrl(result, orderId); setPayment(result) }, after: refresh })} /> : null}
+      {canInitiateOwnerDeposit(order, history.data) ? <Button title="Thanh toán tiền cọc" disabled={busy} onPress={() => setAction({ title: 'Chuẩn bị thanh toán cọc', description: 'Số tiền cọc do hệ thống tính và hiện sau khi tạo phiên. Mở trang thanh toán để tiếp tục.', fields: [], run: async () => { assertCurrent(); const latest = client.getQueryData<typeof history.data>(['owner-payments', orderId]); const result = await initiateDepositCheckout(token, orderId, ownerDepositBody(order, latest)); paymentCheckoutUrl(result, orderId); setPayment(result) }, after: refresh })} /> : null}
       {payment && !paid && !paymentIsPaid(payment.paymentStatus) ? <><Detail label="Số tiền" value={money(payment.amount, payment.currency)} /><Text style={ui.muted}>Hết hạn {dateTime(payment.expiresAt)}</Text><Button title="Mở trang thanh toán" onPress={() => { void openPayment() }} /><Text style={ui.muted}>Sau khi thanh toán, quay lại để kiểm tra trạng thái.</Text></> : null}
       {linkError ? <DataError error={linkError} retry={() => { void refresh() }} /> : null}
       {history.data?.payments.map(item => <View key={item.surveyPaymentId} style={styles.transaction}>

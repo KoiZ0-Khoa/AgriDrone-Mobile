@@ -1,6 +1,6 @@
 import { ApiError, errorMessage, request } from '../api/client'
 import type { Page } from './types'
-import type { ActiveMissionChecklist, AvailableDronesForOrder, CaptureNoShowBody, DroneDetails, CaptureNoShowResult, CompletePreflightBody, CompletePreflightResult, MissionListItem, PrepareCaptureAttemptBody, PrepareCaptureAttemptResult, V3CaptureAttempt, V3CompleteFlightBody, V3FailFlightBody, V3FlightResult, V3StartFlightBody } from './v3Types'
+import type { ActiveMissionChecklist, AvailableDronesForOrder, DroneDetails, CompletePreflightBody, CompletePreflightResult, MissionListItem, PrepareCaptureAttemptBody, PrepareCaptureAttemptResult, V3CaptureAttempt, V3CompleteFlightBody, V3FailFlightBody, V3FlightResult, V3StartFlightBody } from './v3Types'
 import { v3ErrorMessages } from './v3Workflow'
 
 const id = encodeURIComponent
@@ -22,8 +22,6 @@ export const completeCaptureFlight = (token: string, orderId: string, attemptId:
   request<V3FlightResult>(`${attemptPath(orderId, attemptId)}/complete-flight`, { token, method: 'POST', body })
 export const failCaptureFlight = (token: string, orderId: string, attemptId: string, body: V3FailFlightBody) =>
   request<V3FlightResult>(`${attemptPath(orderId, attemptId)}/fail-flight`, { token, method: 'POST', body })
-export const recordCaptureNoShow = (token: string, orderId: string, body: CaptureNoShowBody) =>
-  request<CaptureNoShowResult>(`${orderPath(orderId)}/capture-appointments/no-show`, { token, method: 'POST', body })
 
 // Khi đơn READY_FOR_CAPTURE và không truyền startAt/endAt, BE tự lấy khung giờ lịch đã xác nhận, kiểm tra cọc đã đủ
 // và chỉ trả drone có đủ khả năng cho dịch vụ đã chốt. 404 khi đơn chưa đủ điều kiện chuẩn bị lần bay.

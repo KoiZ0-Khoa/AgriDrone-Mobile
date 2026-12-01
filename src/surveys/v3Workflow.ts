@@ -98,14 +98,6 @@ export function capturePreparationWindow(order: AssignedOrder, attempts: readonl
   return Number.isFinite(start) && end > start && end > now ? { startAt, endAt } : null
 }
 
-// BE chỉ nhận vắng mặt cho lịch CAPTURE đã xác nhận và từ chối khi đơn đã có chuyến bay bệnh.
-// Lần bay bản đồ mới ở PLANNED vẫn cho báo vắng mặt (giống web).
-export function canRecordCaptureNoShow(order: AssignedOrder, attempts: readonly V3CaptureAttempt[]) {
-  return order.status === 'READY_FOR_CAPTURE' && !!v3ServiceKind(order.surveyServiceCode) && !attempts.some(isDiseaseCaptureAttempt) &&
-    order.currentAppointmentPurpose === 'CAPTURE' && order.currentAppointmentStatus === 'CONFIRMED' &&
-    !!order.currentAppointmentId && validVersion(order.orderVersion) && validVersion(order.currentAppointmentVersion)
-}
-
 // Bắt đầu bay: đơn READY_FOR_CAPTURE, lần bay PLANNED/PREFLIGHT_READY, Mission đã lên lịch và checklist phù hợp.
 export const canStartCaptureFlight = (orderStatus: string, attempt: V3CaptureAttempt | null, missionStatus: string | undefined, preflightSuitable: boolean | null | undefined) =>
   orderStatus === 'READY_FOR_CAPTURE' && !!attempt?.missionId && (attempt.status === 'PLANNED' || attempt.status === 'PREFLIGHT_READY') &&
@@ -195,8 +187,6 @@ export const v3ErrorMessages: Record<string, string> = {
   CAPTURE_VERSION_CONFLICT: 'Lần bay hoặc đơn vừa được cập nhật. Tải lại và thử lại.',
   CAPTURE_MISSION_STATE_CONFLICT: 'Trạng thái nhiệm vụ không cho phép thao tác này. Tải lại để kiểm tra.',
   APPOINTMENT_VERSION_CONFLICT: 'Lịch hẹn vừa được cập nhật. Tải lại và thử lại.',
-  NO_SHOW_TIME_INVALID: 'Thời điểm báo vắng mặt phải từ giờ bắt đầu lịch hẹn tới hiện tại.',
-  NO_SHOW_CONFLICT: 'Không thể ghi nhận vắng mặt do dữ liệu vừa thay đổi. Tải lại và thử lại.',
   MANAGER_FORBIDDEN: 'Bạn không còn là Manager được phân công cho đơn này.',
   OPERATION_CONFLICT: 'Mã gửi này đã được dùng với nội dung khác. Tải lại và thử lại.',
   ORDER_NOT_FOUND: 'Không tìm thấy đơn khảo sát.',

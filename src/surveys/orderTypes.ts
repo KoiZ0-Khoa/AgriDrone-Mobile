@@ -19,5 +19,5 @@ export type AppointmentBody = { purpose: 'BASELINE_MAPPING' | 'PAID_SERVICE'; pr
 export type CaptureAppointmentBody = Pick<AppointmentBody, 'expectedOrderVersion' | 'expectedCurrentAppointmentId' | 'expectedCurrentAppointmentVersion'> & { scheduledDate: string }
 export type Appointment = { surveyOrderId: string; appointmentId: string; purpose: string; revisionNumber: number; proposedStartAt: string; proposedEndAt: string; appointmentStatus: string; appointmentVersion: number; orderStatus: string; orderVersion: number }
 export type OrthophotoBody = { expectedOrderVersion: number; corners: { sequence: number; longitude: number; latitude: number }[]; reason: string | null; evidenceReference: string | null }
-export type PaymentPurpose = 'BASELINE_DEPOSIT' | 'FINAL_BALANCE'
+export type PaymentPurpose = 'ORDER_DEPOSIT' | 'FINAL_BALANCE'
 export type PaymentSession = { surveyPaymentId: string; surveyOrderId: string; paidServiceAppointmentId: string; appointmentId: string | null; amount: number; currency: string; paymentStatus: string; redirectUrl: string | null; expiresAt: string; paymentVersion: number; orderVersion: number }

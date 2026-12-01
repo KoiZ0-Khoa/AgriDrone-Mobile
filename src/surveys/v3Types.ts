@@ -34,16 +34,6 @@ export type V3CompleteFlightBody = AttemptExpectation & { endedAt: string; fligh
 export type V3FailFlightBody = AttemptExpectation & { failedAt: string; failureReason: string; failureIncidentEvidence: string } & V3Identity
 export type V3FlightResult = { success: boolean; attemptId: string; status: string; version: number }
 
-// occurredAt phải là UTC, nằm từ giờ bắt đầu lịch hẹn tới hiện tại.
-export type CaptureNoShowBody = {
-  appointmentId: string; expectedOrderVersion: number; expectedAppointmentVersion: number
-  occurredAt: string; reason: string; evidenceReference: string
-} & V3Identity
-export type CaptureNoShowResult = {
-  success: boolean; orderId: string; appointmentId: string; noShowId: string; occurrenceIndex: number
-  disposition: 'FreeReschedule' | 'AdminReviewRequired' | string; orderStatus: string; appointmentStatus: string
-}
-
 // Drone và Mission (route của System Manager theo farm, dùng chung với V3).
 export type AvailableDrone = {
   id: string; code: string; name: string; model: string | null; status: string

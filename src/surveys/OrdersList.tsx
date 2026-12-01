@@ -8,13 +8,13 @@ import { useAuth } from '../auth/AuthProvider'
 import { Button, DataError, Empty, Heading, Loading, Screen } from '../ui/components'
 import { getAssignedOrders, getOwnerOrders } from './api'
 import { dateTime, PageButtons, RecordCard, SurveyAccess } from './components'
-import { orderStatusLabel, surveyServiceLabels } from './orderWorkflow'
+import { orderStatusLabel } from './orderWorkflow'
 
 export function OrdersList({ manager = false }: { manager?: boolean }) { return <SafeAreaView edges={['top']} style={ui.fill}><SurveyAccess manager={manager}><List manager={manager} /></SurveyAccess></SafeAreaView> }
 function List({ manager }: { manager: boolean }) {
   const token = useAuth().session!.accessToken
   const [page, setPage] = useState(1)
-  const query = useQuery({ queryKey: [manager ? 'manager-orders' : 'owner-orders', page], queryFn: async ({ signal }) => manager ? getAssignedOrders(token, page, signal) : getOwnerOrders(token, page, signal) })
+  const query = useQuery({ queryKey: [manager ? 'manager-orders' : 'owner-orders', page], queryFn: async ({ signal }) => manager ? getAssignedOrders(token, page, signal) : getOwnerOrders(token, page, '', signal) })
   return <Screen refreshControl={<RefreshControl refreshing={query.isRefetching} onRefresh={() => { void query.refetch() }} />}>
     <Heading title={manager ? 'Khảo sát được giao' : 'Đơn khảo sát'} />
     {!manager ? <Button title="Đăng ký nông trại mới" onPress={() => router.push('/surveys/request')} /> : null}
@@ -24,7 +24,7 @@ function List({ manager }: { manager: boolean }) {
         const appointment = assigned ? null : order.currentAppointment
         const rescheduling = (assigned ? order.currentAppointmentStatus : appointment?.status) === 'RESCHEDULE_REQUESTED'
         return <RecordCard key={order.surveyOrderId} title={order.farmName}
-          description={assigned ? order.surveyServiceName : surveyServiceLabels[order.serviceType ?? '']}
+          description={assigned ? order.surveyServiceName : order.serviceName}
           status={rescheduling ? (assigned ? 'Có yêu cầu đổi lịch' : 'Chờ lịch mới') : orderStatusLabel(order.status)}
           note={!rescheduling && appointment ? dateTime(appointment.startAt) : undefined}
           onPress={() => router.push(manager ? `/manager/orders/${order.surveyOrderId}` : `/surveys/orders/${order.surveyOrderId}`)} />

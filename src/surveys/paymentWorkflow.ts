@@ -8,7 +8,7 @@ export type PaymentHistoryItem = {
 }
 export type PaymentHistory = { surveyOrderId: string; payments: PaymentHistoryItem[] }
 
-export const paymentPurposeLabels: Record<string, string> = { BASELINE_DEPOSIT: 'Cọc bản đồ nền', FINAL_BALANCE: 'Thanh toán còn lại' }
+export const paymentPurposeLabels: Record<string, string> = { ORDER_DEPOSIT: 'Cọc khảo sát', FINAL_BALANCE: 'Thanh toán còn lại' }
 export const paymentStatusLabels: Record<string, string> = {
   PENDING: 'Chờ thanh toán', PROCESSING: 'Đang xử lý', PAID: 'Đã thanh toán', CONFIRMED: 'Đã thanh toán',
   FAILED: 'Không thành công', REFUNDED: 'Đã hoàn tiền', ADJUSTMENT_REQUIRED: 'Cần đối soát', INVALIDATED: 'Đã vô hiệu hóa',
@@ -19,7 +19,7 @@ export function money(amount: number | null, currency = 'VND') {
 export const paymentIsPaid = (status: string) => ['PAID', 'CONFIRMED'].includes(status)
 
 // Checkout navigation never confirms a payment; confirmation is read from BE.
-export function paymentCheckoutUrl(payment: PaymentSession, orderId: string, now = Date.now()) {
+export function paymentCheckoutUrl(payment: Pick<PaymentSession, 'surveyOrderId' | 'amount' | 'paymentStatus' | 'expiresAt' | 'redirectUrl'>, orderId: string, now = Date.now()) {
   if (payment.surveyOrderId !== orderId || !Number.isFinite(payment.amount) || payment.amount < 0) throw new Error('Thông tin thanh toán không khớp đơn. Tải lại để kiểm tra.')
   if (paymentIsPaid(payment.paymentStatus)) return null
   if (!['PENDING', 'PROCESSING'].includes(payment.paymentStatus)) return null

@@ -1,8 +1,8 @@
 # Kế hoạch: Manager "Ngày bay" trên Mobile (V3)
 
-Lập ngày 26/11/2026. Viết lại ngày 28/11/2026 sau khi rà soát BE `cf78afa` và FE `2f7d08a`. Đối chiếu lại ngày 29/11/2026 với Mobile `main` (`f0edf9e`, đề xuất lịch V3 của Khoa).
+Lập ngày 26/11/2026. Viết lại ngày 28/11/2026 sau khi rà soát BE `cf78afa` và FE `2f7d08a`. Đối chiếu lại ngày 29/11/2026 với Mobile `main` (`f0edf9e`, đề xuất lịch V3 của Khoa), và ngày 01/12/2026 với BE `5d1f205`, FE `cb20f04`.
 
-Mục tiêu: System Manager đứng ngoài nông trại dùng điện thoại để chuẩn bị lần bay, làm checklist trước bay, bắt đầu bay, kết thúc bay hoặc báo bay lỗi, và báo khách vắng mặt. Việc này áp dụng cho cả chuyến bay bản đồ và chuyến bay bệnh của COMBO. Phần upload ảnh, telemetry, chốt hoặc duyệt dữ liệu đầu vào, xử lý ảnh, YOLO, GPS cây và duyệt kết quả vẫn làm trên web.
+Mục tiêu: System Manager đứng ngoài nông trại dùng điện thoại để chuẩn bị lần bay, làm checklist trước bay, bắt đầu bay, kết thúc bay hoặc báo bay lỗi. Việc này áp dụng cho cả chuyến bay bản đồ và chuyến bay bệnh của COMBO. Phần upload ảnh, telemetry, chốt hoặc duyệt dữ liệu đầu vào, xử lý ảnh, YOLO, GPS cây và duyệt kết quả vẫn làm trên web.
 
 Trạng thái: `[ ]` chưa làm · `[~]` đang làm · `[x]` xong (đã tự test).
 
@@ -10,10 +10,14 @@ Trạng thái: `[ ]` chưa làm · `[~]` đang làm · `[x]` xong (đã tự tes
 
 - **26/11 → 28/11:** cả nhóm chuyển sang V3. Chỉ dùng route V3, không chạy song song luồng cũ, dữ liệu cũ sẽ bị xóa (xem `AgriDrone-FE/docs/v3-migration-plan-2026-11-26.md`). Các route bay cũ (`missions/prepare`, `missions/{id}/start`, `complete-flight`, `fail-flight`, `cancel`, `reschedule`) không dùng cho đơn V3 nữa.
 - **29/11:**
-  - Danh sách drone đổi sang API V3 theo đơn. BE tự lấy khung giờ lịch đã xác nhận, kiểm tra cọc và lọc drone theo dịch vụ, nên Mobile không tự lọc nữa. Web vẫn dùng API theo farm và có thể đổi theo.
+  - Danh sách drone đổi sang API V3 theo đơn. BE tự lấy khung giờ lịch đã xác nhận, kiểm tra cọc và lọc drone theo dịch vụ, nên Mobile không tự lọc nữa. Từ 30/11 web cũng dùng API này (FE `a7ca040`).
   - Thêm chuyến bay bệnh của COMBO vào phạm vi bay.
   - Nhãn trạng thái đơn, `isCaptureOrder` và `validVersion` dùng bản có sẵn trên `main` (`orderWorkflow.ts`), bỏ bản trùng trong `v3Workflow.ts`.
   - Main đã ẩn các nút luồng cũ cho đơn V3 và đã có nút đề xuất lịch V3, nên M1 không làm lại hai phần này.
+- **01/12:**
+  - Bỏ M5 (báo khách vắng mặt) khỏi app.
+  - BE có `GET api/system-manager/farms/{farmId}/missions/{missionId}` (lấy một Mission). Thêm task M7 để đổi `findMission` sang API này.
+  - BE cho cả đơn COMBO tiếp nối có chuyến bay bệnh, không chỉ COMBO lần đầu (BE `7b1d325`, FE `533a7e4`). Chuyến bay bệnh vẫn luôn có `mappingSourceAttemptId` (`CaptureAttempt.CreateDiseaseCapture`), nên code Mobile không cần đổi.
 
 ## Contract BE dùng trên Mobile
 
@@ -25,25 +29,24 @@ Gốc route: `api/v3/system-manager/survey-orders/{orderId}`. Đã đối chiế
 | Drone khả dụng | `GET .../drones/available` (không truyền tham số) | Khi đơn `READY_FOR_CAPTURE`, BE tự lấy khung giờ của lịch `CAPTURE` hoặc `DISEASE_CAPTURE` đã xác nhận, kiểm tra cọc đã đủ và chỉ trả drone đủ khả năng của dịch vụ. Trả `{ surveyOrderId, farmId, purpose: 'Capture', startAt, endAt, drones[] }`; 404 khi đơn chưa đủ điều kiện |
 | Chuẩn bị lần bay | `POST .../capture-attempts` | `{ droneId, expectedOrderVersion, operationId, payloadFingerprint, reason? (≤500) }` → `{ success, attemptId, attemptIndex, missionId, status, version }` |
 | Checklist | `GET/POST /api/system-manager/farms/{farmId}/missions/{missionId}/preflight[/checklist]` | Route của Mission, V3 cũng dùng (`Idempotency-Key`) |
-| Trạng thái Mission | `GET /api/system-manager/farms/{farmId}/missions?pageNumber&pageSize` | Không có API lấy một Mission nên lật trang và tìm theo `id`. Có `preflightSuitableForFlight` |
+| Trạng thái Mission | `GET /api/system-manager/farms/{farmId}/missions/{missionId}` | Có từ 01/12 (BE `SystemManagerMissionsController.GetMissionDetails`). Mobile hiện vẫn lật trang `GET .../missions?pageNumber&pageSize` và tìm theo `id` (`findMission`); đổi sang API mới ở M7. Có `preflightSuitableForFlight` |
 | Bắt đầu bay | `POST .../capture-attempts/{attemptId}/start` | `{ missionId, expectedOrderVersion, expectedAttemptVersion, operationId, payloadFingerprint }` |
 | Kết thúc bay | `POST .../capture-attempts/{attemptId}/complete-flight` | thêm `endedAt` (UTC), `flightCompletedReceipt` (1–500) |
 | Báo lỗi | `POST .../capture-attempts/{attemptId}/fail-flight` | thêm `failedAt` (UTC), `failureReason`, `failureIncidentEvidence` (1–500) |
-| Vắng mặt | `POST .../capture-appointments/no-show` | `{ appointmentId, expectedOrderVersion, expectedAppointmentVersion, occurredAt (UTC, từ giờ bắt đầu lịch tới hiện tại), reason (1–500), evidenceReference (1–500), operationId, payloadFingerprint }` |
 
 - **Khóa chống trùng** của coordinator: gửi lại cùng nội dung thì giữ `operationId` và `payloadFingerprint`, đổi nội dung thì tạo khóa mới. Fingerprint là SHA-256 hex của JSON gửi đi (giống `v3OperationFor` của web).
 - **Mã lỗi**: coordinator trả 409 với mã chữ hoa đặt ở `title` (ví dụ `CAPTURE_VERSION_CONFLICT`), không có `errorCode`. Client Mobile đọc thêm trường này.
 - **Điều kiện chuẩn bị lần bay bản đồ**: đơn `READY_FOR_CAPTURE`, dịch vụ MAP hoặc COMBO, lịch `CAPTURE` đang `CONFIRMED` và chưa hết giờ, chưa có lần bay nào.
-- **Chuyến bay bệnh của COMBO lần đầu**: chuyến bản đồ phải được xử lý và duyệt nội bộ bản đồ trên web. Sau đó web lên lịch chuyến bệnh (`disease-capture-attempts`). BE tạo sẵn lần bay `PLANNED` có `mappingSourceAttemptId` và Mission, rồi đưa đơn về `READY_FOR_CAPTURE` với lịch `DISEASE_CAPTURE`. Mobile không chuẩn bị chuyến này mà mở lần bay có sẵn để làm checklist và bay như chuyến bản đồ.
+- **Chuyến bay bệnh của COMBO** (cả đơn lần đầu và đơn tiếp nối): chuyến bản đồ phải được xử lý và duyệt nội bộ bản đồ trên web. Sau đó web lên lịch chuyến bệnh (`disease-capture-attempts`). BE tạo sẵn lần bay `PLANNED` có `mappingSourceAttemptId` và Mission, rồi đưa đơn về `READY_FOR_CAPTURE` với lịch `DISEASE_CAPTURE`. Mobile không chuẩn bị chuyến này mà mở lần bay có sẵn để làm checklist và bay như chuyến bản đồ.
 - **Điều kiện bắt đầu bay**: đơn `READY_FOR_CAPTURE`, lần bay `PLANNED` hoặc `PREFLIGHT_READY`, Mission `SCHEDULED` và checklist có kết quả phù hợp.
 - **Điều kiện kết thúc hoặc báo lỗi**: đơn `CAPTURING`, lần bay `IN_FLIGHT`.
-- **Điều kiện báo vắng mặt**: đơn `READY_FOR_CAPTURE`, lịch `CAPTURE` đang `CONFIRMED`, đơn chưa có chuyến bay bệnh. Lần bay bản đồ đang `PLANNED` vẫn cho báo vắng mặt (BE và web đều cho).
 
 ## Ngoài phạm vi
 
 - Upload, telemetry, chốt/mở lại/duyệt dữ liệu đầu vào, xử lý ảnh, YOLO, GPS cây: làm trên web.
 - Lên lịch và dời lịch chuyến bay bệnh (`disease-capture-attempts`): làm trên web vì cần bản đồ đã duyệt nội bộ trước.
-- Bay lại (`quality-reflights`): có thể thêm sau M5.
+- Bay lại (`quality-reflights`): có thể thêm sau.
+- Báo khách vắng mặt (`capture-appointments/no-show`): bỏ khỏi app theo yêu cầu ngày 01/12/2026. Đã gỡ API, điều kiện, bản dịch lỗi và test liên quan khỏi Mobile.
 
 ## Các task
 
@@ -51,7 +54,7 @@ Gốc route: `api/v3/system-manager/survey-orders/{orderId}`. Đã đối chiế
   `src/surveys/v3Types.ts`, `v3Workflow.ts`, `v3Api.ts`, `src/surveys/sha256.ts`:
   - nhãn trạng thái lần bay, thao tác và Mission; hướng dẫn theo trạng thái đơn V3
   - `v3ServiceKind`, `activeCaptureAttempt`, `isDiseaseCaptureAttempt`, `captureAttemptKindLabel`
-  - `capturePreparationWindow`, `canRecordCaptureNoShow`, `canStartCaptureFlight`, `canEndCaptureFlight`
+  - `capturePreparationWindow`, `canStartCaptureFlight`, `canEndCaptureFlight`
   - `v3OperationFor`, dùng SHA-256 viết thuần TS vì Hermes không có `crypto.subtle`
   - `getCaptureDrones` (API V3), bản dịch mã lỗi V3 và preflight
 
@@ -89,7 +92,7 @@ Gốc route: `api/v3/system-manager/survey-orders/{orderId}`. Đã đối chiế
 
   Đã tự test 6 trạng thái: `PLANNED` chưa checklist, `PREFLIGHT_READY` phù hợp, `IN_FLIGHT`, `FLIGHT_FAILED`, `AWAITING_UPLOAD`, checklist không phù hợp. Mission nằm ở trang 2 vẫn tìm được. Đã thử thêm hai trường hợp lỗi: lần bay sai và Mission không có. Không có lỗi console, không tràn ngang ở 390 px.
 
-  **Câu hỏi mở:** BE không cho nộp lại checklist cùng phiên bản (`MissionPreflight.AlreadyCompleted`), kể cả khi kết quả là "không phù hợp". Nếu Manager đánh "không phù hợp" (ví dụ vì thời tiết), lần bay bị kẹt. Không có API nào để làm lại checklist, và báo vắng mặt cũng không phải đúng trường hợp này. Hiện màn hình chỉ báo "Liên hệ quản trị hệ thống". Cần hỏi nhóm BE cách xử lý. M3 sẽ cảnh báo rõ trước khi gửi "không phù hợp".
+  **Câu hỏi mở:** BE không cho nộp lại checklist cùng phiên bản (`MissionPreflight.AlreadyCompleted`), kể cả khi kết quả là "không phù hợp". Nếu Manager đánh "không phù hợp" (ví dụ vì thời tiết), lần bay bị kẹt. Không có API nào để làm lại checklist. Hiện màn hình chỉ báo "Liên hệ quản trị hệ thống". Cần hỏi nhóm BE cách xử lý. M3 sẽ cảnh báo rõ trước khi gửi "không phù hợp".
 - [x] **M3 – Checklist trước bay** (29/11: typecheck ✓, `npm test` 78/78 ✓, tự test trên Expo web 390 px với API giả lập; chưa chạy với BE thật)
   `src/surveys/PreflightChecklist.tsx`, gắn vào màn lần bay khi `canCompletePreflight`: lần bay `PLANNED`/`PREFLIGHT_READY`, Mission `SCHEDULED` và chưa có checklist. Body tạo bằng `preflightPayload` (`v3Workflow.ts`, có test).
   - Mỗi điều kiện chọn **Đạt** hoặc **Không đạt**, điều kiện không bắt buộc có ghi chú. Phải trả lời đủ mới gửi được. Chỉ gửi các key có trong checklist.
@@ -120,7 +123,7 @@ Gốc route: `api/v3/system-manager/survey-orders/{orderId}`. Đã đối chiế
   - `FUTURE_FLIGHT_EVIDENCE`: hiện lỗi tiếng Việt. Gửi lại thì có thời điểm và `operationId` mới, rồi thành công.
 
   Chưa thử trên trình duyệt: 409 `CAPTURE_VERSION_CONFLICT` trong sheet bay. Logic giống sheet chuẩn bị lần bay ở M1, đã thử ở đó.
-- [ ] **M5 – Báo vắng mặt** trên màn đơn: giờ xảy ra (UTC+7, đổi sang UTC khi gửi, không sớm hơn giờ bắt đầu lịch), lý do, bằng chứng, hiện kết quả `FreeReschedule` hoặc `AdminReviewRequired`.
+- ~~M5 – Báo vắng mặt~~: đã bỏ khỏi phạm vi (01/12/2026).
 - [ ] **M6 – Kiểm thử tổng**: typecheck, test, export. Dùng mock để chạy ba chuỗi:
   - chuẩn bị → checklist → bắt đầu → kết thúc
   - chuẩn bị → bắt đầu → báo lỗi
@@ -128,7 +131,9 @@ Gốc route: `api/v3/system-manager/survey-orders/{orderId}`. Đã đối chiế
 
   Thử thêm sai role, 409, 404 drone và mất mạng, kiểm tra ở chiều rộng 390 px.
 
+- [ ] **M7 – Lấy một Mission bằng API mới**: đổi `findMission` (`src/surveys/v3Api.ts`) từ lật trang danh sách sang `GET api/system-manager/farms/{farmId}/missions/{missionId}`. Kiểm tra lại dạng response (`MissionResponse`) có đủ `status`, `version`, `droneId`, `scheduledAt/EndAt`, `preflightConfirmedAt`, `preflightSuitableForFlight` trước khi đổi; cập nhật test route.
+
 ## Rủi ro đã thấy
 
-- **Phía Owner trên Mobile vẫn là luồng cũ.** Xác nhận lịch và xin đổi lịch đi qua `/api/tenant-owner/.../appointments`, trả tiền qua `/payments`. Với đơn V3, Owner phải xác nhận lịch và trả cọc trên web, cho tới khi có một đợt chuyển Owner sang V3 (`v3/tenant-owner/.../capture-appointments`, `deposit-checkouts`). Phía Manager đã đề xuất được lịch V3 trên Mobile (`f0edf9e`).
-- Kiểm tay với BE thật cần đơn V3 mới tạo ở `READY_FOR_CAPTURE` (lịch đã xác nhận, đã trả cọc) và checklist trước bay đã được System Admin tạo. Chuyến bay bệnh còn cần đơn COMBO đã qua bước duyệt nội bộ bản đồ trên web.
+- ~~Phía Owner trên Mobile vẫn là luồng cũ.~~ Đã xử lý: Owner đã chuyển sang V3 cho xác nhận và xin đổi lịch, trả cọc, hóa đơn và trả phần còn lại (O0–O3 trong `docs/owner-v3-plan-2026-11-29.md`). Hủy đơn và gửi yêu cầu khảo sát V3 còn ở O4, O5.
+- Kiểm tay với BE thật cần đơn V3 mới tạo ở `READY_FOR_CAPTURE` (lịch đã xác nhận, đã trả cọc) và checklist trước bay đã được System Admin tạo. Chuyến bay bệnh còn cần đơn COMBO (lần đầu hoặc tiếp nối) đã qua bước duyệt nội bộ bản đồ trên web.
