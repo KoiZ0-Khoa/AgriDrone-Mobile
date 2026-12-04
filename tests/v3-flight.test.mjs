@@ -9,7 +9,9 @@ const dataUrl = value => `data:text/javascript;base64,${Buffer.from(value).toStr
 const clientUrl = dataUrl(compile('../src/api/client.ts').replace("import Constants from 'expo-constants';", 'const Constants = {}; const __DEV__ = true;').replace("import { Platform } from 'react-native';", "const Platform = { OS: 'android' };").replace('process.env.EXPO_PUBLIC_API_URL', "'http://test.local'"))
 const shaUrl = dataUrl(compile('../src/surveys/sha256.ts'))
 const sha = await import(shaUrl)
-const orderFlowUrl = dataUrl(compile('../src/surveys/orderWorkflow.ts').replace("'./schedule'", JSON.stringify(dataUrl(compile('../src/surveys/schedule.ts')))).replace("'./baseMapWorkflow'", JSON.stringify(dataUrl(compile('../src/surveys/baseMapWorkflow.ts')))))
+const scheduleUrl = dataUrl(compile('../src/surveys/schedule.ts'))
+const { flightDate, flightDates } = await import(scheduleUrl)
+const orderFlowUrl = dataUrl(compile('../src/surveys/orderWorkflow.ts').replace("'./schedule'", JSON.stringify(scheduleUrl)).replace("'./baseMapWorkflow'", JSON.stringify(dataUrl(compile('../src/surveys/baseMapWorkflow.ts')))))
 const workflowUrl = dataUrl(compile('../src/surveys/v3Workflow.ts').replace("'./sha256'", JSON.stringify(shaUrl)).replace("'./orderWorkflow'", JSON.stringify(orderFlowUrl)))
 const flow = await import(workflowUrl)
 const api = await import(dataUrl(compile('../src/surveys/v3Api.ts').replace("'../api/client'", JSON.stringify(clientUrl)).replace("'./v3Workflow'", JSON.stringify(workflowUrl))))
@@ -26,6 +28,14 @@ const order = (overrides = {}) => ({
   currentAppointmentStartAt: '2026-11-28T01:00:00Z', currentAppointmentEndAt: '2026-11-28T10:00:00Z', ...overrides,
 })
 const attempt = (overrides = {}) => ({ captureAttemptId: attemptId, attemptIndex: 1, status: 'PLANNED', version: 3, missionId, parentAttemptId: null, parentMissionId: null, startedAt: null, endedAt: null, history: [], ...overrides })
+
+test('flight dates use the Vietnam calendar and collapse the same day and unfinished flights', () => {
+  assert.deepEqual(flightDates('2026-12-03T18:00:00Z', '2026-12-04T10:42:00Z'), ['04/12/2026'])
+  assert.deepEqual(flightDates('2026-12-04T16:59:00Z', '2026-12-04T17:00:00Z'), ['04/12/2026', '05/12/2026'])
+  assert.deepEqual(flightDates('2026-12-04T09:12:00Z', null), ['04/12/2026'])
+  assert.deepEqual(flightDates('invalid', undefined), ['Chưa có'])
+  assert.equal(flightDate(null), null)
+})
 
 test('sha256Hex matches node:crypto for ASCII, Vietnamese text, emoji and multi-block input', () => {
   for (const text of ['', 'abc', '{"droneId":"x","expectedOrderVersion":7}', 'Lý do sự cố: cánh quạt gãy 🚁', 'a'.repeat(55), 'a'.repeat(56), 'ồ'.repeat(200)])

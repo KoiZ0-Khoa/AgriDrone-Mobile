@@ -7,6 +7,7 @@ import { Button, Field, Heading, Notice, Screen } from '../ui/components'
 import { ui } from '../ui/theme'
 import { dateTime } from './components'
 import type { AssignedOrder } from './orderTypes'
+import { flightDate } from './schedule'
 import { completeCaptureFlight, failCaptureFlight, startCaptureFlight, v3Error } from './v3Api'
 import type { MissionListItem, V3CaptureAttempt } from './v3Types'
 import { canEndCaptureFlight, canStartCaptureFlight, captureWindowState, completeFlightBody, failFlightBody, startFlightBody, v3OperationFor, type V3Operation } from './v3Workflow'
@@ -23,6 +24,7 @@ export function FlightActions(props: Props) {
   const canEnd = canEndCaptureFlight(order.status, attempt)
   if (!canStart && !canEnd) return null
   const window = captureWindowState(order)
+  const startedDate = flightDate(attempt.startedAt)
   return <View style={[ui.card, ui.smallStack]}>
     <Text style={ui.heading}>{canStart ? 'Bắt đầu bay' : 'Đang bay'}</Text>
     {canStart ? <>
@@ -31,7 +33,8 @@ export function FlightActions(props: Props) {
         : <Text style={ui.muted}>Máy chủ kiểm tra lại khung giờ hẹn, khoản cọc, drone và checklist khi ghi nhận.</Text>}
       <Button title={titles.start} icon="airplane-outline" disabled={window === 'before' || window === 'closed'} onPress={() => setAction('start')} />
     </> : <>
-      <Text style={ui.muted}>Bắt đầu lúc {dateTime(attempt.startedAt)}. Kết thúc khi drone đã hạ cánh an toàn, hoặc báo lỗi nếu có sự cố.</Text>
+      {startedDate ? <Text style={ui.muted}>Bắt đầu ngày {startedDate}</Text> : null}
+      <Text style={ui.muted}>Kết thúc khi drone đã hạ cánh an toàn, hoặc báo lỗi nếu có sự cố.</Text>
       <Button title={titles.complete} icon="checkmark-circle-outline" onPress={() => setAction('complete')} />
       <Button secondary title={titles.fail} icon="warning-outline" onPress={() => setAction('fail')} />
     </>}

@@ -8,6 +8,7 @@ import { Button, Empty, Heading, Icon, Loading, Notice, Screen } from '../ui/com
 import { colors, fonts, ui } from '../ui/theme'
 import { dateTime, RecordCard } from './components'
 import type { AssignedOrder } from './orderTypes'
+import { flightDates } from './schedule'
 import { getCaptureAttempts, getCaptureDrones, prepareCaptureAttempt, v3Error } from './v3Api'
 import type { V3CaptureAttempt } from './v3Types'
 import { activeCaptureAttempt, captureAttemptKindLabel, captureAttemptStatusLabels, capturePreparationWindow, isActiveCaptureAttempt, v3OperationFor, v3OrderStageNotices, type V3Operation } from './v3Workflow'
@@ -15,8 +16,6 @@ import { validGuid } from './baseMapWorkflow'
 
 export const captureAttemptsKey = (orderId: string) => ['capture-attempts', orderId]
 export const attemptHref = (orderId: string, attemptId: string) => ({ pathname: '/manager/orders/[orderId]/attempts/[attemptId]' as const, params: { orderId, attemptId } })
-
-export const timeRange = (startAt: string | null | undefined, endAt: string | null | undefined) => `${dateTime(startAt)} – ${dateTime(endAt)}`
 
 // Phần "Lần bay" trên màn đơn V3 của Manager: hướng dẫn theo trạng thái, lịch sử lần bay và nút chuẩn bị lần bay.
 export function CaptureFlightSection({ token, order, refreshOrder }: { token: string; order: AssignedOrder; refreshOrder: () => Promise<void> }) {
@@ -33,7 +32,7 @@ export function CaptureFlightSection({ token, order, refreshOrder }: { token: st
     {stage ? <Notice title={stage.title} description={stage.description} /> : null}
     {order.currentAppointmentStartAt && order.currentAppointmentStatus === 'CONFIRMED' ? <View style={[ui.card, ui.smallStack]}>
       <Text style={ui.muted}>{order.currentAppointmentPurpose === 'DISEASE_CAPTURE' ? 'Lịch bay bệnh đã xác nhận' : 'Lịch bay đã xác nhận'}</Text>
-      <Text style={flightStyles.strong}>{timeRange(order.currentAppointmentStartAt, order.currentAppointmentEndAt)}</Text>
+      <Text style={flightStyles.strong}>{flightDates(order.currentAppointmentStartAt, order.currentAppointmentEndAt).join(' – ')}</Text>
     </View> : null}
     {window ? <Button title="Chuẩn bị lần bay" icon="airplane-outline" disabled={attempts.isFetching} onPress={() => setPreparing(true)} /> : null}
     {expired ? <Notice error title="Chưa thể chuẩn bị lần bay" description={order.currentAppointmentEndAt && Date.parse(order.currentAppointmentEndAt) <= Date.now() ? 'Lịch bay đã hết giờ. Cần chốt lại lịch với Owner.' : 'Thiếu khung giờ của lịch đã xác nhận. Kéo xuống để tải lại.'} /> : null}
@@ -57,7 +56,7 @@ export function CaptureFlightSection({ token, order, refreshOrder }: { token: st
 }
 
 function AttemptCard({ orderId, attempt }: { orderId: string; attempt: V3CaptureAttempt }) {
-  const note = attempt.startedAt ? `Bay ${timeRange(attempt.startedAt, attempt.endedAt)}` : isActiveCaptureAttempt(attempt) ? 'Đang hoạt động · chưa bắt đầu bay' : undefined
+  const note = attempt.startedAt ? `Bay ngày ${flightDates(attempt.startedAt, attempt.endedAt).join(' – ')}` : isActiveCaptureAttempt(attempt) ? 'Đang hoạt động · chưa bắt đầu bay' : undefined
   return <RecordCard title={`Lần bay ${attempt.attemptIndex} · ${captureAttemptKindLabel(attempt)}`}
     description={attempt.parentAttemptId ? 'Bay lại từ lần trước' : undefined}
     status={captureAttemptStatusLabels[attempt.status] ?? attempt.status}
@@ -96,7 +95,7 @@ function PrepareCaptureModal({ token, order, close, done }: { token: string; ord
     <Heading title="Chuẩn bị lần bay" description="Chọn drone sẽ bay. Máy chủ kiểm tra lại lịch, khoản cọc và khả năng của drone khi tạo lần bay." />
     {drones.data ? <View style={[ui.card, ui.smallStack]}>
       <Text style={ui.muted}>Khung giờ đã xác nhận</Text>
-      <Text style={flightStyles.strong}>{timeRange(drones.data.startAt, drones.data.endAt)}</Text>
+      <Text style={flightStyles.strong}>{dateTime(drones.data.startAt)} – {dateTime(drones.data.endAt)}</Text>
     </View> : null}
     {stale ? <Notice error title="Đơn hoặc lịch bay đã thay đổi" description="Đóng và tải lại đơn trước khi chuẩn bị lần bay." /> : null}
     {drones.isPending ? <Loading /> : drones.isError ? <View style={ui.stack}>

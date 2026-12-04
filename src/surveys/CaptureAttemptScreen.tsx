@@ -7,8 +7,9 @@ import { Button, DataError, Detail, Empty, Heading, Icon, Loading, Notice, Scree
 import { colors, fonts, ui } from '../ui/theme'
 import { getAssignedOrder } from './api'
 import { validGuid } from './baseMapWorkflow'
-import { captureAttemptsKey, flightStyles, timeRange } from './CaptureFlights'
+import { captureAttemptsKey, flightStyles } from './CaptureFlights'
 import { dateTime, OrderStatus, SurveyAccess } from './components'
+import { flightDates } from './schedule'
 import { findMission, getCaptureAttempts, getFarmDrone, v3Error } from './v3Api'
 import type { V3CaptureAttempt } from './v3Types'
 import { PreflightChecklist } from './PreflightChecklist'
@@ -81,15 +82,23 @@ function Attempt({ orderId, attemptId }: { orderId: string; attemptId: string })
       <Text style={ui.heading}>Nhiệm vụ bay</Text>
       {mission.isPending && attempt.missionId ? <Loading /> : mission.data === null ? <Text style={ui.muted}>Không tìm thấy nhiệm vụ trong danh sách của nông trại. Kéo xuống để tải lại.</Text> : <>
         <Detail label="Drone" value={droneLabel} />
-        <Detail label="Lịch bay" value={mission.data?.scheduledAt ? timeRange(mission.data.scheduledAt, mission.data.scheduledEndAt) : 'Chưa có'} />
+        <FlightDateDetail label="Lịch bay" startAt={mission.data?.scheduledAt} endAt={mission.data?.scheduledEndAt} />
         <Detail label="Trạng thái nhiệm vụ" value={mission.data ? missionStatusLabels[mission.data.status] ?? mission.data.status : 'Chưa có'} />
-        {attempt.startedAt ? <Detail label="Thời gian bay" value={timeRange(attempt.startedAt, attempt.endedAt)} /> : null}
+        {attempt.startedAt ? <FlightDateDetail label="Ngày bay" startAt={attempt.startedAt} endAt={attempt.endedAt} /> : null}
       </>}
     </View>
 
     <AttemptHistory attempt={attempt} />
     <Button secondary title="Về đơn khảo sát" onPress={() => router.canGoBack() ? router.back() : router.replace(`/manager/orders/${orderId}`)} />
   </>)
+}
+
+function FlightDateDetail({ label, startAt, endAt }: { label: string; startAt: string | null | undefined; endAt: string | null | undefined }) {
+  const [start, end] = flightDates(startAt, endAt)
+  return <>
+    <Detail label={label} value={start} />
+    {end ? <Detail label="Đến ngày" value={end} /> : null}
+  </>
 }
 
 const stepIcons = { done: 'checkmark-circle', active: 'ellipse', todo: 'ellipse-outline', failed: 'close-circle' } as const
