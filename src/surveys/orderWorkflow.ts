@@ -28,6 +28,7 @@ export function validVersion(value: number | null | undefined): value is number 
 }
 
 export function canProposeCaptureAppointment(order: AssignedOrder) {
+  if (order.assignmentStatus === 'ASSIGNED') return false
   if (order.status !== 'AWAITING_APPOINTMENT' || !validGuid(order.surveyOrderId) || !validVersion(order.orderVersion)) return false
   if (order.currentAppointmentId === null) return order.currentAppointmentVersion === null && order.currentAppointmentStatus === null && order.currentAppointmentPurpose == null
   return validGuid(order.currentAppointmentId) && validVersion(order.currentAppointmentVersion) &&

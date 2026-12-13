@@ -22,6 +22,9 @@ export type V3CaptureAttempt = {
   mappingSourceAttemptId?: string | null
   startedAt: string | null; endedAt: string | null; history: V3CaptureAttemptHistory[]
   orderVersion?: number | null
+  hasValidFieldCheckin?: boolean
+  latestFieldCheckinAt?: string | null
+  latestFieldCheckinStatus?: 'VERIFIED' | 'FLAGGED_OUT_OF_RANGE' | 'REJECTED' | null
 }
 
 export type V3Identity = { operationId: string; payloadFingerprint: string }

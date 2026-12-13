@@ -30,7 +30,8 @@ export function FlightActions(props: Props) {
     {canStart ? <>
       {window === 'before' ? <Notice title="Chưa tới giờ bay" description={`Bắt đầu bay được từ ${dateTime(order.currentAppointmentStartAt)}.`} />
         : window === 'closed' ? <Notice error title="Đã hết khung giờ hẹn" description="Không bắt đầu bay được nữa. Cần chốt lại lịch với Owner trên web." />
-        : <Text style={ui.muted}>Máy chủ kiểm tra lại khung giờ hẹn, khoản cọc, drone và checklist khi ghi nhận.</Text>}
+        : attempt.hasValidFieldCheckin === false ? <Notice error title="Chưa check-in hiện trường" description="Hãy thực hiện Check-in hiện trường phía trên trước khi cất cánh. Máy chủ sẽ chặn nếu chính sách bắt buộc check-in." />
+        : <Text style={ui.muted}>Máy chủ kiểm tra lại khung giờ hẹn, khoản cọc, drone, checklist và ảnh check-in hiện trường khi ghi nhận.</Text>}
       <Button title={titles.start} icon="airplane-outline" disabled={window === 'before' || window === 'closed'} onPress={() => setAction('start')} />
     </> : <>
       {startedDate ? <Text style={ui.muted}>Bắt đầu ngày {startedDate}</Text> : null}

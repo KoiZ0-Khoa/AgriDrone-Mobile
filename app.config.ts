@@ -20,6 +20,8 @@ const config: ExpoConfig = {
   web: { bundler: 'metro', output: 'single', favicon: './assets/brand/favicon.png' },
   plugins: [
     'expo-router', 'expo-secure-store',
+    ['expo-image-picker', { cameraPermission: 'Cho phép AgriDrone sử dụng máy ảnh để chụp ảnh bằng chứng hiện trường trước khi bay.' }],
+    ['expo-location', { locationWhenInUsePermission: 'Cho phép AgriDrone truy cập vị trí GPS để xác minh hiện trường khảo sát.' }],
     ['react-native-maps', { androidGoogleMapsApiKey: process.env.GOOGLE_MAPS_ANDROID_API_KEY }],
     ['expo-font', { fonts: [
       './node_modules/@expo-google-fonts/inter/400Regular/Inter_400Regular.ttf',

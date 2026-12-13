@@ -14,6 +14,7 @@ import { findMission, getCaptureAttempts, getFarmDrone, v3Error } from './v3Api'
 import type { V3CaptureAttempt } from './v3Types'
 import { PreflightChecklist } from './PreflightChecklist'
 import { FlightActions } from './FlightActions'
+import { attemptFieldEvidencesKey, FieldCheckinSection } from './FieldCheckinSection'
 import { attemptFollowUp, canCompletePreflight, captureAttemptActionLabels, captureAttemptKindLabel, captureAttemptStatusLabels, flightSteps, missionStatusLabels, type FlightStep } from './v3Workflow'
 
 export function CaptureAttemptScreen() {
@@ -41,6 +42,7 @@ function Attempt({ orderId, attemptId }: { orderId: string; attemptId: string })
         client.invalidateQueries({ queryKey: ['manager-order', orderId] }),
         client.invalidateQueries({ queryKey: captureAttemptsKey(orderId) }),
         client.invalidateQueries({ queryKey: ['capture-mission', farmId] }),
+        client.invalidateQueries({ queryKey: attemptFieldEvidencesKey(orderId, attemptId) }),
       ])
     } finally { setRefreshing(false) }
   }
@@ -75,6 +77,8 @@ function Attempt({ orderId, attemptId }: { orderId: string; attemptId: string })
       <Text style={ui.heading}>Checklist trước bay</Text>
       <PreflightChecklist token={token} farmId={order.data.farmId} mission={mission.data} done={refresh} />
     </View> : null}
+
+    <FieldCheckinSection token={token} orderId={orderId} attempt={attempt} refreshAttempt={refresh} />
 
     {mission.data ? <FlightActions token={token} order={order.data} attempt={attempt} mission={mission.data} refresh={refresh} /> : null}
 

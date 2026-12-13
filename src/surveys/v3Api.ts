@@ -49,6 +49,11 @@ export const completePreflight = (token: string, farmId: string, missionId: stri
   request<CompletePreflightResult>(`${missionPath(farmId, missionId)}/preflight`, { token, method: 'POST', headers: { 'Idempotency-Key': key }, body })
 
 export function v3Error(error: unknown) {
-  if (error instanceof ApiError && error.code && v3ErrorMessages[error.code]) return v3ErrorMessages[error.code]
+  if (error instanceof ApiError && error.code && v3ErrorMessages[error.code]) {
+    if (error.code === 'FIELD_CHECKIN_OUT_OF_RANGE' && error.message && !/\b(?:[\da-f]{32}|[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12})\b/i.test(error.message)) {
+      return `${v3ErrorMessages[error.code]} (${error.message})`
+    }
+    return v3ErrorMessages[error.code]
+  }
   return errorMessage(error)
 }

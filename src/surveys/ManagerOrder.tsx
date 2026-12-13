@@ -15,6 +15,7 @@ import { intakeCoordinate } from './intakeNumbers'
 import { validGuid } from './baseMapWorkflow'
 import { vietnamDateTime } from './schedule'
 import { CaptureFlightSection, captureAttemptsKey } from './CaptureFlights'
+import { ManagerAssignmentSection } from './ManagerAssignmentSection'
 
 export function ManagerOrder() {
   const { orderId = '' } = useLocalSearchParams<{ orderId: string }>()
@@ -43,7 +44,12 @@ function Order({ orderId }: { orderId: string }) {
       <Heading title={order.farmName} description={order.surveyServiceName} />
       <OrderStatus label={orderStatusLabel(order.status)} />
     </View>
-    <View style={[ui.card, ui.smallStack]}><Detail label="Lịch hẹn" value={rescheduling ? 'Có yêu cầu đổi lịch' : appointmentStatusLabels[order.currentAppointmentStatus ?? ''] ?? 'Chưa có lịch'} /><Button secondary title="Xem nông trại" onPress={() => router.push(`/manager/farms/${order.farmId}`)} /></View>
+    <View style={[ui.card, ui.smallStack]}>
+      <Detail label="Lịch hẹn" value={rescheduling ? 'Có yêu cầu đổi lịch' : appointmentStatusLabels[order.currentAppointmentStatus ?? ''] ?? 'Chưa có lịch'} />
+      {order.preferredStartAt || order.preferredEndAt ? <Detail label="Lịch mong muốn của khách" value={[order.preferredStartAt ? dateTime(order.preferredStartAt) : null, order.preferredEndAt ? dateTime(order.preferredEndAt) : null].filter(Boolean).join(' – ')} /> : null}
+      <Button secondary title="Xem nông trại" onPress={() => router.push(`/manager/farms/${order.farmId}`)} />
+    </View>
+    {captureOrder ? <ManagerAssignmentSection token={token} order={order} busy={busy} refresh={refresh} /> : null}
     <Button title="Xem bản đồ khảo sát" icon="map-outline" secondary
       onPress={() => router.push({ pathname: '/manager/farms/[farmId]/survey-map', params: { farmId: order.farmId, orderId } })} />
     {captureOrder && canProposeCaptureAppointment(order) ? <Button title={scheduleTitle} disabled={busy} onPress={() => setAction({

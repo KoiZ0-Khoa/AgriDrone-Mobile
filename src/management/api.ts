@@ -39,7 +39,17 @@ export function getMyFarmAssignments(token: string, page: number, role = '', sig
   return request<Page<MyFarmAssignment>>(`/api/users/me/farm-assignments?${params}`, { token, signal })
 }
 export const revokeFarmAssignment = (token: string, farmId: string, userId: string, body: { expectedVersion: number; reason: string | null }) => request<void>(`/api/farms/${id(farmId)}/members/${id(userId)}/assignment`, { method: 'DELETE', token, body })
-export type InvitationPreview = { maskedEmail: string; tenantName: string; role: number; expiresAt: string; requiresAccountCreation: boolean }
+export type InvitationPreview = {
+  maskedEmail: string
+  tenantName: string
+  role: number
+  expiresAt: string
+  requiresAccountCreation: boolean
+  requiresFullName?: boolean
+  requiresPhone?: boolean
+  presetFullName?: string | null
+  presetPhone?: string | null
+}
 export const previewInvitation = (token: string, signal?: AbortSignal) => request<InvitationPreview>('/api/auth/invitations/preview', { method: 'POST', body: { token }, signal })
 export const acceptInvitation = (body: { token: string; password: string | null; fullName: string | null; phone: string | null }) => request('/invitations/accept', { method: 'POST', body })
 export const createTenant = (token: string, body: { tenantCode: string; tenantName: string }) => request('/api/system/tenants', { method: 'POST', token, body })

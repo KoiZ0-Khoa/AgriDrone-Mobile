@@ -50,21 +50,42 @@ export function revokeFarmAction(token: string, member: api.FarmMember, actorRol
 }
 export function acceptAction(token: string, preview: api.InvitationPreview, onAccepted?: () => void): Action {
   const createAccount = preview.requiresAccountCreation
-  const fields: Field[] = createAccount ? [
-    { key: 'fullName', label: 'Họ và tên', max: 150 },
-    { key: 'phone', label: 'Số điện thoại', optional: true, max: 30 },
-    { key: 'password', label: 'Mật khẩu mới', kind: 'password' },
-    { key: 'confirm', label: 'Nhập lại mật khẩu mới', kind: 'password' },
-  ] : []
+  const presetFullName = preview.presetFullName?.trim() || null
+  const presetPhone = preview.presetPhone?.trim() || null
+  const requiresFullName = typeof preview.requiresFullName === 'boolean' ? preview.requiresFullName : createAccount && !presetFullName
+  const requiresPhone = typeof preview.requiresPhone === 'boolean' ? preview.requiresPhone : false
+  const showPhone = createAccount ? (typeof preview.requiresPhone === 'boolean' ? preview.requiresPhone : !presetPhone) : requiresPhone
+  const fields: Field[] = []
+  if (createAccount) {
+    if (requiresFullName) fields.push({ key: 'fullName', label: 'Họ và tên', max: 150 })
+    if (showPhone) fields.push({ key: 'phone', label: 'Số điện thoại', optional: !requiresPhone, max: 30 })
+    fields.push({ key: 'password', label: 'Mật khẩu mới', kind: 'password' })
+    fields.push({ key: 'confirm', label: 'Nhập lại mật khẩu mới', kind: 'password' })
+  } else if (requiresPhone) {
+    fields.push({ key: 'phone', label: 'Số điện thoại', optional: false, max: 30 })
+  }
+  const presetSummary = [presetFullName, presetPhone].filter(Boolean).join(' · ')
+  const accountHint = createAccount
+    ? (!requiresFullName && !showPhone
+      ? `Thông tin liên hệ đã được điền sẵn${presetSummary ? ` (${presetSummary})` : ''}. Bạn chỉ cần đặt mật khẩu để kích hoạt tài khoản.`
+      : 'Email này chưa có tài khoản. Điền thông tin để tạo tài khoản và tham gia đơn vị.')
+    : requiresPhone
+      ? 'Email này đã có tài khoản nhưng chưa có số điện thoại. Bổ sung số điện thoại hợp lệ để tham gia đơn vị.'
+      : 'Email này đã có tài khoản. Bạn chỉ cần xác nhận tham gia, không cần đăng ký hoặc đặt lại mật khẩu.'
   return {
     title: createAccount ? 'Tạo tài khoản và nhận lời mời' : 'Chấp nhận lời mời',
-    description: preview.tenantName + ' · ' + preview.maskedEmail + '. ' + (createAccount ? 'Email này chưa có tài khoản. Điền thông tin để tạo tài khoản và tham gia đơn vị.' : 'Email này đã có tài khoản. Bạn chỉ cần xác nhận tham gia, không cần đăng ký hoặc đặt lại mật khẩu.'),
+    description: preview.tenantName + ' · ' + preview.maskedEmail + '. ' + accountHint,
     fields,
     run: async v => {
       validate(fields, v)
       if (createAccount && v.password.length < 8) throw new Error('Mật khẩu cần ít nhất 8 ký tự.')
       if (createAccount && v.password !== v.confirm) throw new Error('Xác nhận mật khẩu chưa khớp.')
-      await api.acceptInvitation({ token: token.trim(), fullName: createAccount ? text(v, 'fullName') : null, phone: createAccount ? text(v, 'phone') || null : null, password: createAccount ? v.password : null })
+      await api.acceptInvitation({
+        token: token.trim(),
+        fullName: createAccount && requiresFullName ? text(v, 'fullName') : null,
+        phone: showPhone ? text(v, 'phone') || null : null,
+        password: createAccount ? v.password : null,
+      })
       onAccepted?.()
     },
     success: 'Đã chấp nhận lời mời. Đăng nhập bằng tài khoản của email được mời để chọn đơn vị.',

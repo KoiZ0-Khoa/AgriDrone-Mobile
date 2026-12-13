@@ -35,17 +35,23 @@ export class ApiError extends Error {
   constructor(public status: number, message: string, public code?: string, public traceId?: string) { super(message); this.name = 'ApiError' }
 }
 
-export async function request<T>(path: string, options: { method?: string; body?: unknown; token?: string; signal?: AbortSignal; headers?: Record<string, string>; credentials?: RequestCredentials } = {}): Promise<T> {
+export async function request<T>(path: string, options: { method?: string; body?: unknown; token?: string; signal?: AbortSignal; headers?: Record<string, string>; credentials?: RequestCredentials; timeoutMs?: number } = {}): Promise<T> {
   const controller = new AbortController()
   const abort = () => controller.abort()
   if (options.signal?.aborted) abort()
   options.signal?.addEventListener('abort', abort)
-  const timeout = setTimeout(abort, 20_000)
+  const timeout = setTimeout(abort, options.timeoutMs ?? 20_000)
+  const isFormData = typeof FormData !== 'undefined' && options.body instanceof FormData
   try {
     const response = await fetch(`${API_URL}${path}`, {
       method: options.method ?? 'GET', signal: controller.signal, credentials: options.credentials,
-      headers: { Accept: 'application/json', ...(options.body === undefined ? {} : { 'Content-Type': 'application/json' }), ...(options.token ? { Authorization: `Bearer ${options.token}` } : {}), ...options.headers },
-      body: options.body === undefined ? undefined : JSON.stringify(options.body),
+      headers: {
+        Accept: 'application/json',
+        ...(options.body === undefined || isFormData ? {} : { 'Content-Type': 'application/json' }),
+        ...(options.token ? { Authorization: `Bearer ${options.token}` } : {}),
+        ...options.headers,
+      },
+      body: options.body === undefined ? undefined : isFormData ? options.body as FormData : JSON.stringify(options.body),
     })
     if (!response.ok) {
       const problem = await response.json().catch(() => ({})) as { detail?: string; title?: string; errorCode?: string; traceId?: string; errors?: Record<string, string[]> }

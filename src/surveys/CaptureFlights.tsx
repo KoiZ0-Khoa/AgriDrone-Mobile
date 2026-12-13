@@ -56,7 +56,13 @@ export function CaptureFlightSection({ token, order, refreshOrder }: { token: st
 }
 
 function AttemptCard({ orderId, attempt }: { orderId: string; attempt: V3CaptureAttempt }) {
-  const note = attempt.startedAt ? `Bay ngày ${flightDates(attempt.startedAt, attempt.endedAt).join(' – ')}` : isActiveCaptureAttempt(attempt) ? 'Đang hoạt động · chưa bắt đầu bay' : undefined
+  const checkinNote = attempt.hasValidFieldCheckin === true
+    ? (attempt.latestFieldCheckinStatus === 'FLAGGED_OUT_OF_RANGE' ? 'Check-in: cảnh báo ngoài phạm vi' : 'Đã check-in hiện trường')
+    : attempt.hasValidFieldCheckin === false && (attempt.status === 'PLANNED' || attempt.status === 'PREFLIGHT_READY')
+      ? 'Chưa check-in hiện trường'
+      : null
+  const baseNote = attempt.startedAt ? `Bay ngày ${flightDates(attempt.startedAt, attempt.endedAt).join(' – ')}` : isActiveCaptureAttempt(attempt) ? 'Đang hoạt động · chưa bắt đầu bay' : null
+  const note = [baseNote, checkinNote].filter(Boolean).join(' · ') || undefined
   return <RecordCard title={`Lần bay ${attempt.attemptIndex} · ${captureAttemptKindLabel(attempt)}`}
     description={attempt.parentAttemptId ? 'Bay lại từ lần trước' : undefined}
     status={captureAttemptStatusLabels[attempt.status] ?? attempt.status}

@@ -8,6 +8,12 @@ export type AssignedOrder = {
   currentAppointmentId: string | null; currentAppointmentVersion: number | null; currentAppointmentStatus: string | null
   // V3: mục đích (CAPTURE / DISEASE_CAPTURE) và khung giờ của lịch hiện hành. Bản BE cũ có thể không trả.
   currentAppointmentPurpose?: string | null; currentAppointmentStartAt?: string | null; currentAppointmentEndAt?: string | null
+  // Wave 3: lịch mong muốn của khách + trạng thái phân công Manager, hạn hoàn thành lịch bay & checkout.
+  preferredStartAt?: string | null; preferredEndAt?: string | null
+  assignmentStatus?: 'ASSIGNED' | 'ACCEPTED' | 'REJECTED' | 'CHECKED_OUT' | 'REASSIGNED' | 'CANCELLED' | null
+  acceptedAt?: string | null; checkedOutAt?: string | null
+  flightDeadlineDays?: number | null; currentFlightDeadlineAt?: string | null
+  isDeadlineOverdue?: boolean; canCheckout?: boolean
   createdAt: string; updatedAt: string
 }
 export type OrderScope = {

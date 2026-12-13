@@ -11,7 +11,7 @@ const K = new Uint32Array([
   0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
 ])
 
-function utf8(text: string): number[] {
+function utf8(text: string): Uint8Array {
   const bytes: number[] = []
   for (const char of text) {
     const code = char.codePointAt(0)!
@@ -20,22 +20,25 @@ function utf8(text: string): number[] {
     else if (code < 0x10000) bytes.push(0xe0 | (code >> 12), 0x80 | ((code >> 6) & 63), 0x80 | (code & 63))
     else bytes.push(0xf0 | (code >> 18), 0x80 | ((code >> 12) & 63), 0x80 | ((code >> 6) & 63), 0x80 | (code & 63))
   }
-  return bytes
+  return Uint8Array.from(bytes)
 }
 
-export function sha256Hex(text: string): string {
-  const bytes = utf8(text)
-  const bitLength = bytes.length * 8
-  bytes.push(0x80)
-  while (bytes.length % 64 !== 56) bytes.push(0)
+export function sha256Bytes(input: Uint8Array): string {
+  const paddedLength = Math.ceil((input.length + 9) / 64) * 64
+  const bytes = new Uint8Array(paddedLength)
+  bytes.set(input)
+  bytes[input.length] = 0x80
+  const bitLength = input.length * 8
   const high = Math.floor(bitLength / 0x100000000)
-  for (let shift = 24; shift >= 0; shift -= 8) bytes.push((high >>> shift) & 255)
-  for (let shift = 24; shift >= 0; shift -= 8) bytes.push((bitLength >>> shift) & 255)
+  const low = bitLength >>> 0
+  const view = new DataView(bytes.buffer)
+  view.setUint32(paddedLength - 8, high, false)
+  view.setUint32(paddedLength - 4, low, false)
 
   const hash = new Uint32Array([0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19])
   const w = new Uint32Array(64)
   const rotr = (value: number, count: number) => (value >>> count) | (value << (32 - count))
-  for (let offset = 0; offset < bytes.length; offset += 64) {
+  for (let offset = 0; offset < paddedLength; offset += 64) {
     for (let i = 0; i < 16; i++) {
       const j = offset + i * 4
       w[i] = (bytes[j] << 24) | (bytes[j + 1] << 16) | (bytes[j + 2] << 8) | bytes[j + 3]
@@ -54,6 +57,36 @@ export function sha256Hex(text: string): string {
     hash[0] += a; hash[1] += b; hash[2] += c; hash[3] += d; hash[4] += e; hash[5] += f; hash[6] += g; hash[7] += h
   }
   return Array.from(hash, word => word.toString(16).padStart(8, '0')).join('')
+}
+
+export function sha256Hex(text: string): string {
+  return sha256Bytes(utf8(text))
+}
+
+const BASE64_LOOKUP = new Int16Array(128).fill(-1)
+'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'.split('').forEach((char, index) => {
+  BASE64_LOOKUP[char.charCodeAt(0)] = index
+})
+
+export function base64ToBytes(base64: string): Uint8Array {
+  const cleaned = base64.replace(/[\r\n\s]/g, '')
+  let padding = 0
+  if (cleaned.endsWith('==')) padding = 2
+  else if (cleaned.endsWith('=')) padding = 1
+  const outLength = Math.floor((cleaned.length * 3) / 4) - padding
+  const out = new Uint8Array(Math.max(0, outLength))
+  let outIndex = 0
+  for (let i = 0; i < cleaned.length; i += 4) {
+    const c0 = BASE64_LOOKUP[cleaned.charCodeAt(i)] ?? 0
+    const c1 = BASE64_LOOKUP[cleaned.charCodeAt(i + 1)] ?? 0
+    const c2 = cleaned.charCodeAt(i + 2) === 61 ? 0 : (BASE64_LOOKUP[cleaned.charCodeAt(i + 2)] ?? 0)
+    const c3 = cleaned.charCodeAt(i + 3) === 61 ? 0 : (BASE64_LOOKUP[cleaned.charCodeAt(i + 3)] ?? 0)
+    const triple = (c0 << 18) | (c1 << 12) | (c2 << 6) | c3
+    if (outIndex < out.length) out[outIndex++] = (triple >>> 16) & 255
+    if (outIndex < out.length) out[outIndex++] = (triple >>> 8) & 255
+    if (outIndex < out.length) out[outIndex++] = triple & 255
+  }
+  return out
 }
 
 // UUID v4 cho operationId. Dùng crypto.getRandomValues khi môi trường có, nếu không thì dùng Math.random.
