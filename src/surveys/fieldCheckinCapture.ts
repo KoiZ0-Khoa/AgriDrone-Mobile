@@ -57,7 +57,8 @@ export async function captureFieldPhoto(maxFileSizeBytes: number): Promise<Captu
   let contentType = detectImageType(currentUri, asset.mimeType)
   let currentSize = new File(currentUri).size
 
-  if (currentSize > maxFileSizeBytes || (contentType !== 'image/jpeg' && contentType !== 'image/png')) {
+  const targetBytes = Math.min(maxFileSizeBytes, 1_500_000)
+  if (currentSize > targetBytes || (contentType !== 'image/jpeg' && contentType !== 'image/png')) {
     for (const step of COMPRESSION_STEPS) {
       const rendered = await ImageManipulator.manipulate(currentUri)
         .resize({ width: step.width })
@@ -69,7 +70,7 @@ export async function captureFieldPhoto(maxFileSizeBytes: number): Promise<Captu
       currentUri = saved.uri
       contentType = 'image/jpeg'
       currentSize = new File(currentUri).size
-      if (currentSize > 0 && currentSize <= maxFileSizeBytes) break
+      if (currentSize > 0 && currentSize <= targetBytes) break
     }
   }
 

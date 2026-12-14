@@ -3,8 +3,9 @@ import { File } from 'expo-file-system'
 import * as ImagePicker from 'expo-image-picker'
 import { router } from 'expo-router'
 import { useRef, useState } from 'react'
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native'
+import { Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
+import { uploadMultipartNative } from '../api/nativeUpload'
 import { Button, Detail, Field, Heading, Icon, Notice, Screen } from '../ui/components'
 import { colors, fonts, ui } from '../ui/theme'
 import { dateTime, OrderStatus } from './components'
@@ -238,7 +239,15 @@ function OverrunSheet({
 
   const upload = useMutation({
     retry: false,
-    mutationFn: (file: { uri: string; name: string; type: string }) => uploadManagerOverrunEvidence(token, orderId, file),
+    mutationFn: (file: { uri: string; name: string; type: string }) => {
+      if (Platform.OS !== 'web') {
+        return uploadMultipartNative<DeadlineEvidenceUploadResult>(
+          `/api/v3/system-manager/survey-orders/${encodeURIComponent(orderId)}/deadline-overrun-evidence`,
+          { token, fileUri: file.uri, mimeType: file.type, fieldName: 'file', timeoutMs: 60_000 },
+        )
+      }
+      return uploadManagerOverrunEvidence(token, orderId, file)
+    },
     onSuccess: result => { setEvidence(result); setFileError(null) },
   })
 

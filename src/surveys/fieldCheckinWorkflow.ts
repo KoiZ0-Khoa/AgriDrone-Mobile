@@ -98,6 +98,24 @@ export function validateLocalCheckinSubmission(
   return null
 }
 
+export function buildFieldCheckinParameters(input: SubmitFieldCheckinInput): Record<string, string> {
+  const params: Record<string, string> = {
+    nonce: input.nonce,
+    operationId: input.operationId,
+    sha256: input.photo.sha256,
+    latitude: String(input.location.latitude),
+    longitude: String(input.location.longitude),
+    horizontalAccuracyMeters: String(input.location.horizontalAccuracyMeters),
+    isMockLocationDetected: String(input.location.isMockLocationDetected),
+    deviceCapturedAt: input.photo.deviceCapturedAt,
+    clientPlatform: input.clientPlatform,
+    stage: input.stage ?? 'PRE_FLIGHT_CHECKIN',
+  }
+  if (input.deviceModel?.trim()) params.deviceModel = input.deviceModel.trim()
+  if (input.note?.trim()) params.note = input.note.trim()
+  return params
+}
+
 export function buildFieldCheckinFormData(input: SubmitFieldCheckinInput): FormData {
   const form = new FormData()
   form.append('file', {
@@ -105,17 +123,8 @@ export function buildFieldCheckinFormData(input: SubmitFieldCheckinInput): FormD
     name: input.photo.name,
     type: input.photo.contentType,
   } as unknown as Blob)
-  form.append('nonce', input.nonce)
-  form.append('operationId', input.operationId)
-  form.append('sha256', input.photo.sha256)
-  form.append('latitude', String(input.location.latitude))
-  form.append('longitude', String(input.location.longitude))
-  form.append('horizontalAccuracyMeters', String(input.location.horizontalAccuracyMeters))
-  form.append('isMockLocationDetected', String(input.location.isMockLocationDetected))
-  form.append('deviceCapturedAt', input.photo.deviceCapturedAt)
-  form.append('clientPlatform', input.clientPlatform)
-  if (input.deviceModel?.trim()) form.append('deviceModel', input.deviceModel.trim())
-  form.append('stage', input.stage ?? 'PRE_FLIGHT_CHECKIN')
-  if (input.note?.trim()) form.append('note', input.note.trim())
+  for (const [key, value] of Object.entries(buildFieldCheckinParameters(input))) {
+    form.append(key, value)
+  }
   return form
 }

@@ -1,9 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Image } from 'expo-image'
 import { useEffect, useRef, useState } from 'react'
-import { Linking, Modal, StyleSheet, Text, View } from 'react-native'
+import { Linking, Modal, Platform, StyleSheet, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { ApiError } from '../api/client'
+import { uploadMultipartNative } from '../api/nativeUpload'
 import { Button, Detail, Field, Heading, Loading, Notice, Screen } from '../ui/components'
 import { colors, fonts, ui } from '../ui/theme'
 import { dateTime, OrderStatus } from './components'
@@ -12,6 +13,7 @@ import { captureFieldLocation, captureFieldPhoto, getFieldCheckinDeviceInfo } fr
 import type { CaptureFieldEvidenceView, CapturedFieldLocation, CapturedFieldPhoto, FieldCheckinChallengeView } from './fieldCheckinTypes'
 import {
   buildFieldCheckinFormData,
+  buildFieldCheckinParameters,
   canAttemptFieldCheckin,
   challengeRemainingSeconds,
   distanceReferenceSourceLabels,
@@ -218,17 +220,30 @@ function FieldCheckinModal({
       const operationId = operationIdRef.current ?? randomUuid()
       operationIdRef.current = operationId
       const { clientPlatform, deviceModel } = getFieldCheckinDeviceInfo()
-      const formData = buildFieldCheckinFormData({
+      const payload = {
         photo,
         location,
         nonce: challenge.nonce,
         operationId,
         clientPlatform,
         deviceModel,
-        stage: 'PRE_FLIGHT_CHECKIN',
+        stage: 'PRE_FLIGHT_CHECKIN' as const,
         note,
-      })
-      return submitFieldCheckin(token, orderId, attemptId, formData)
+      }
+      if (Platform.OS !== 'web') {
+        return uploadMultipartNative<CaptureFieldEvidenceView>(
+          `/api/v3/system-manager/survey-orders/${encodeURIComponent(orderId)}/capture-attempts/${encodeURIComponent(attemptId)}/field-checkin`,
+          {
+            token,
+            fileUri: photo.uri,
+            mimeType: photo.contentType,
+            fieldName: 'file',
+            parameters: buildFieldCheckinParameters(payload),
+            timeoutMs: 60_000,
+          },
+        )
+      }
+      return submitFieldCheckin(token, orderId, attemptId, buildFieldCheckinFormData(payload))
     },
     onSuccess: async () => {
       await onDone()

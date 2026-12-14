@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import * as Location from 'expo-location'
 import { router, useLocalSearchParams } from 'expo-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Text, View } from 'react-native'
@@ -23,7 +24,33 @@ function IntakeForm({ farmId, publicRequest = false }: { farmId?: string; public
   const session = useAuth().session, client = useQueryClient()
   const [values, setValues] = useState<Record<string, string>>({}), [serviceId, setServiceId] = useState(''), [timing, setTiming] = useState(false)
   const [receipt, setReceipt] = useState(false)
+  const [locating, setLocating] = useState(false)
+  const [locationHint, setLocationHint] = useState<string | null>(null)
+  const [locationError, setLocationError] = useState<string | null>(null)
   const operation = useRef<{ payload: string; key: string } | null>(null), sending = useRef(false)
+
+  async function pickCurrentLocation() {
+    setLocating(true)
+    setLocationError(null)
+    try {
+      const perm = await Location.requestForegroundPermissionsAsync()
+      if (!perm.granted) {
+        setLocationError('Chưa cấp quyền vị trí. Hãy bật quyền vị trí hoặc nhập tọa độ thủ công.')
+        return
+      }
+      const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High })
+      const lng = pos.coords.longitude.toFixed(6)
+      const lat = pos.coords.latitude.toFixed(6)
+      setValues(previous => ({ ...previous, longitude: lng, latitude: lat }))
+      const acc = typeof pos.coords.accuracy === 'number' && Number.isFinite(pos.coords.accuracy)
+        ? ` (sai số khoảng ${Math.ceil(pos.coords.accuracy)} m)` : ''
+      setLocationHint(`Đã điền tọa độ hiện tại${acc}. Nếu đang ở nông trại bạn có thể gửi luôn, hoặc chỉnh lại bên dưới.`)
+    } catch {
+      setLocationError('Chưa lấy được vị trí GPS. Hãy bật GPS, ra chỗ thoáng thử lại hoặc nhập thủ công.')
+    } finally {
+      setLocating(false)
+    }
+  }
   const services = useQuery({ queryKey: ['public-survey-services'], queryFn: ({ signal }) => getPublicServices(signal) })
   const farm = useQuery({ queryKey: ['farm', session?.tenant?.id, farmId], queryFn: ({ signal }) => getFarm(session!.accessToken, farmId!, signal), enabled: !!session && !!farmId && validGuid(farmId) })
   const mutation = useMutation({ mutationFn: async () => {
@@ -53,7 +80,16 @@ function IntakeForm({ farmId, publicRequest = false }: { farmId?: string; public
     <Text style={ui.heading}>Chọn dịch vụ</Text>
     {services.isPending ? <Loading /> : services.isError ? <DataError error={services.error} retry={() => { void services.refetch() }} /> : services.data.map(service => <View key={service.surveyServiceId} style={ui.card}><Text style={ui.heading}>{service.name}</Text><Detail label="Giá tham khảo / trụ" value={money(service.indicativePrice.amountPerPole, service.indicativePrice.currency)} /><Button secondary={serviceId !== service.surveyServiceId} title={serviceId === service.surveyServiceId ? 'Đã chọn dịch vụ' : 'Chọn dịch vụ'} disabled={mutation.isPending} onPress={() => setServiceId(service.surveyServiceId)} /></View>)}
     {services.isSuccess && !services.data.length ? <Notice title="Chưa có dịch vụ được mở" description="Liên hệ quản trị hệ thống để kiểm tra dịch vụ và đơn giá." /> : null}
-    {!farmId ? <>{field('name', 'Tên nông trại', false, 150)}{field('address', 'Địa chỉ nông trại', false, 500)}{field('area', 'Diện tích ước tính (ha)', true)}{field('longitude', 'Kinh độ', true)}{field('latitude', 'Vĩ độ', true)}</> : null}
+    {!farmId ? <>
+      {field('name', 'Tên nông trại', false, 150)}
+      {field('address', 'Địa chỉ nông trại', false, 500)}
+      {field('area', 'Diện tích ước tính (ha)', true)}
+      <Button secondary title="Lấy vị trí hiện tại" icon="locate-outline" loading={locating} disabled={mutation.isPending} onPress={() => { void pickCurrentLocation() }} />
+      {locationHint ? <Text style={ui.muted}>{locationHint}</Text> : <Text style={ui.muted}>Đang đứng tại nông trại? Bấm nút trên để tự điền tọa độ mà không cần dò Google Maps.</Text>}
+      {locationError ? <Notice error title={locationError} /> : null}
+      {field('longitude', 'Kinh độ', true)}
+      {field('latitude', 'Vĩ độ', true)}
+    </> : null}
     {field('poles', 'Số trụ ước tính (không bắt buộc)', true)}
     <Button secondary title={timing ? 'Bỏ thời gian mong muốn' : 'Thêm thời gian mong muốn'} disabled={mutation.isPending} onPress={() => setTiming(!timing)} />
     {timing ? <><Text style={ui.muted}>Đây là khoảng thời gian mong muốn, chưa phải lịch khảo sát chính thức. Thời gian Việt Nam (UTC+7).</Text>{field('startDate', 'Từ ngày · YYYY-MM-DD')}{field('startTime', 'Từ giờ · HH:mm')}{field('endDate', 'Đến ngày · YYYY-MM-DD')}{field('endTime', 'Đến giờ · HH:mm')}</> : null}
