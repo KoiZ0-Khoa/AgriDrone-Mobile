@@ -28,6 +28,17 @@ function ManagerDashboard({ farmsOnly }: { farmsOnly: boolean }) {
     {!farmsOnly ? <><View style={[ui.card, ui.smallStack]}><Text style={ui.heading}>{farms.data?.length ?? '—'} nông trại</Text><Text style={ui.muted}>{orders.data?.totalCount ?? '—'} đơn khảo sát</Text></View><Button title="Xem đơn khảo sát" icon="calendar-outline" onPress={() => router.push('/work')} /></> : null}
     <Field label="Tìm nông trại" placeholder="Tên hoặc địa chỉ" value={search} onChangeText={setSearch} />
     {farms.isPending ? <Loading /> : farms.isError ? <DataError error={farms.error} retry={refresh} /> : visible.length ? visible.map(farm => <RecordCard key={farm.farmId} title={farm.name} description={farm.address ?? undefined} note={formatArea(farm.areaHectares)} onPress={() => router.push(`/manager/farms/${farm.farmId}`)} />) : <Empty title={search ? 'Không tìm thấy nông trại' : 'Chưa có nông trại được giao'} />}
-    {!farmsOnly ? <View style={ui.stack}><Text style={ui.heading}>Khảo sát gần đây</Text>{orders.isPending ? <Loading /> : orders.isError ? <DataError error={orders.error} retry={refresh} /> : orders.data?.items.length ? orders.data.items.slice(0, 3).map(order => <RecordCard key={order.surveyOrderId} title={order.farmName} description={order.surveyServiceName} status={order.currentAppointmentStatus === 'RESCHEDULE_REQUESTED' ? 'Có yêu cầu đổi lịch' : orderStatusLabel(order.status)} onPress={() => router.push(`/manager/orders/${order.surveyOrderId}`)} />) : <Text style={ui.muted}>Chưa có đơn khảo sát.</Text>}</View> : null}
+    {!farmsOnly ? <View style={ui.stack}><Text style={ui.heading}>Khảo sát gần đây</Text>{orders.isPending ? <Loading /> : orders.isError ? <DataError error={orders.error} retry={refresh} /> : orders.data?.items.length ? orders.data.items.slice(0, 3).map(order => {
+      const urgent = order.assignmentStatus === 'ASSIGNED'
+        ? 'Chờ nhận đơn'
+        : order.isDeadlineOverdue && order.assignmentStatus !== 'CHECKED_OUT'
+          ? 'Quá hạn bay'
+          : order.canCheckout
+            ? 'Sẵn sàng giải phóng lịch'
+            : order.currentAppointmentStatus === 'RESCHEDULE_REQUESTED'
+              ? 'Chủ vườn yêu cầu đổi lịch'
+              : null
+      return <RecordCard key={order.surveyOrderId} title={order.farmName} description={order.surveyServiceName} status={urgent ?? orderStatusLabel(order.status)} note={urgent ? orderStatusLabel(order.status) : undefined} onPress={() => router.push(`/manager/orders/${order.surveyOrderId}`)} />
+    }) : <Text style={ui.muted}>Chưa có đơn khảo sát.</Text>}</View> : null}
   </Screen>
 }

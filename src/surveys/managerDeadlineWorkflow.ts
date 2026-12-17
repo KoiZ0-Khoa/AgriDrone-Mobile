@@ -13,11 +13,11 @@ export function normalizeEnumCode(value: string | null | undefined): string {
 }
 
 export const assignmentStatusLabels: Record<string, string> = {
-  ASSIGNED: 'Chờ Manager nhận đơn',
+  ASSIGNED: 'Chờ nhận đơn',
   ACCEPTED: 'Đã nhận đơn',
   REJECTED: 'Đã từ chối',
-  CHECKED_OUT: 'Đã checkout',
-  REASSIGNED: 'Đã chuyển Manager khác',
+  CHECKED_OUT: 'Đã giải phóng lịch',
+  REASSIGNED: 'Đã chuyển người phụ trách',
   CANCELLED: 'Đã hủy',
 }
 
@@ -32,9 +32,9 @@ export const overrunKindLabels: Record<ManagerDeadlineOverrunKind, string> = {
 }
 
 export const overrunReviewStatusLabels: Record<string, string> = {
-  PENDING_ADMIN_REVIEW: 'Chờ Admin xem xét',
+  PENDING_ADMIN_REVIEW: 'Chờ quản trị viên xem xét',
   APPROVED: 'Đã chấp thuận',
-  REJECTED: 'Đã từ chối / Ghi nhận KPI',
+  REJECTED: 'Đã từ chối / Ghi nhận vi phạm hạn',
 }
 
 export const overrunReasonCodeLabels: Record<ManagerDeadlineOverrunReasonCode, string> = {

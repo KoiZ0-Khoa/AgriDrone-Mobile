@@ -26,10 +26,25 @@ function List({ manager }: { manager: boolean }) {
         const assigned = 'surveyServiceName' in order
         const appointment = assigned ? null : order.currentAppointment
         const rescheduling = (assigned ? order.currentAppointmentStatus : appointment?.status) === 'RESCHEDULE_REQUESTED'
+        const assignedAlert = assigned
+          ? order.assignmentStatus === 'ASSIGNED'
+            ? 'Chờ nhận đơn'
+            : order.isDeadlineOverdue && order.assignmentStatus !== 'CHECKED_OUT'
+              ? 'Quá hạn bay'
+              : order.canCheckout
+                ? 'Sẵn sàng giải phóng lịch'
+                : rescheduling
+                  ? 'Chủ vườn yêu cầu đổi lịch'
+                  : null
+          : null
+        const status = assignedAlert ?? (rescheduling ? 'Chờ lịch mới' : orderStatusLabel(order.status))
+        const note = assigned
+          ? [assignedAlert ? orderStatusLabel(order.status) : null, order.currentFlightDeadlineAt ? `Hạn bay: ${dateTime(order.currentFlightDeadlineAt)}` : null].filter(Boolean).join(' · ') || undefined
+          : !rescheduling && appointment ? dateTime(appointment.startAt) : undefined
         return <RecordCard key={order.surveyOrderId} title={order.farmName}
           description={assigned ? order.surveyServiceName : order.serviceName}
-          status={rescheduling ? (assigned ? 'Có yêu cầu đổi lịch' : 'Chờ lịch mới') : orderStatusLabel(order.status)}
-          note={!rescheduling && appointment ? dateTime(appointment.startAt) : undefined}
+          status={status}
+          note={note}
           onPress={() => router.push(manager ? `/manager/orders/${order.surveyOrderId}` : `/surveys/orders/${order.surveyOrderId}`)} />
       })}
     </View> : <Empty title="Chưa có đơn khảo sát" />}

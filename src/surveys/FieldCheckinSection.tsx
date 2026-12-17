@@ -54,7 +54,7 @@ export function FieldCheckinSection({ token, orderId, attempt, refreshAttempt }:
     ? fieldCheckinStatusLabels[attempt.latestFieldCheckinStatus] ?? attempt.latestFieldCheckinStatus
     : attempt.hasValidFieldCheckin
       ? 'Đã xác minh'
-      : 'Chưa check-in'
+      : 'Chưa xác minh'
 
   const handleSuccess = async () => {
     setModalOpen(false)
@@ -71,16 +71,16 @@ export function FieldCheckinSection({ token, orderId, attempt, refreshAttempt }:
     </View>
 
     {attempt.hasValidFieldCheckin ? <Notice
-      title={attempt.latestFieldCheckinStatus === 'FLAGGED_OUT_OF_RANGE' ? 'Đã check-in (có cảnh báo ngoài phạm vi)' : 'Đã check-in hiện trường hợp lệ'}
+      title={attempt.latestFieldCheckinStatus === 'FLAGGED_OUT_OF_RANGE' ? 'Đã xác minh (có cảnh báo ngoài phạm vi)' : 'Đã xác minh hiện trường hợp lệ'}
       description={attempt.latestFieldCheckinAt ? `Ghi nhận lúc ${dateTime(attempt.latestFieldCheckinAt)}. Bạn có thể tiếp tục bấm Bắt đầu bay.` : 'Bạn có thể tiếp tục bấm Bắt đầu bay.'}
     /> : canCheckin ? <Notice
       error
-      title="Chưa check-in ảnh hiện trường"
+      title="Chưa xác minh ảnh hiện trường"
       description="Chụp ảnh trực tiếp tại vườn kèm GPS từ điện thoại để xác minh hiện trường trước khi cất cánh."
-    /> : <Text style={ui.muted}>Lần bay không còn ở bước check-in trước bay.</Text>}
+    /> : <Text style={ui.muted}>Lần bay không còn ở bước xác minh trước bay.</Text>}
 
     {canCheckin ? <Button
-      title={attempt.hasValidFieldCheckin ? 'Chụp thêm ảnh check-in' : 'Check-in hiện trường'}
+      title={attempt.hasValidFieldCheckin ? 'Chụp thêm ảnh xác minh' : 'Xác minh hiện trường'}
       icon="camera-outline"
       secondary={Boolean(attempt.hasValidFieldCheckin)}
       onPress={() => setModalOpen(true)}
@@ -266,18 +266,18 @@ function FieldCheckinModal({
     <SafeAreaView style={ui.fill}>
       <Screen>
         <Heading
-          title="Check-in hiện trường"
+          title="Xác minh hiện trường"
           description="Chụp ảnh trực tiếp tại nông trại kèm vị trí GPS để xác minh hiện trường trước khi bay."
         />
 
         {challengeMutation.isPending && !challenge ? <Loading /> : null}
         {challengeMutation.isError ? <View style={ui.smallStack}>
-          <Notice error title="Không mở được phiên check-in" description={v3Error(challengeMutation.error)} />
+          <Notice error title="Không mở được phiên xác minh" description={v3Error(challengeMutation.error)} />
           <Button secondary title="Thử lại" onPress={() => challengeMutation.mutate()} />
         </View> : null}
 
         {challenge ? <View style={[ui.card, ui.smallStack]}>
-          <Detail label="Thời hạn phiên (Nonce)" value={expired ? 'Đã hết hạn' : formatCountdown(remaining)} />
+          <Detail label="Thời hạn phiên chụp" value={expired ? 'Đã hết hạn' : formatCountdown(remaining)} />
           <Detail label="Số ảnh đã nộp" value={`${challenge.existingEvidenceCount} / ${challenge.maxEvidencesPerStagePerAttempt}`} />
           <Detail label="Bán kính cho phép" value={`${formatMeters(challenge.allowedRadiusMeters)} (${distanceReferenceSourceLabels[challenge.distanceReferenceSource] ?? challenge.distanceReferenceSource})`} />
           <Detail label="Sai số GPS tối đa" value={`≤ ${formatMeters(challenge.maxGpsAccuracyMeters)}`} />
@@ -285,7 +285,7 @@ function FieldCheckinModal({
           {expired ? <Button secondary title="Lấy mã phiên mới" loading={challengeMutation.isPending} onPress={() => { setPhoto(null); operationIdRef.current = null; challengeMutation.mutate() }} /> : null}
         </View> : null}
 
-        {quotaReached ? <Notice error title="Đã đạt số ảnh check-in tối đa" description="Lần bay này đã nộp đủ số lượng ảnh cho phép." /> : null}
+        {quotaReached ? <Notice error title="Đã đạt số ảnh xác minh tối đa" description="Lần bay này đã nộp đủ số lượng ảnh cho phép." /> : null}
 
         {challenge && !quotaReached && !expired ? <Button
           title={photo ? 'Chụp lại bằng máy ảnh' : 'Mở máy ảnh chụp hiện trường'}
@@ -308,7 +308,7 @@ function FieldCheckinModal({
           <Text style={ui.heading}>Vị trí GPS</Text>
           <Detail label="Tọa độ" value={`${location.latitude.toFixed(6)}, ${location.longitude.toFixed(6)}`} />
           <Detail label="Sai số GPS" value={`±${Math.round(location.horizontalAccuracyMeters)} m`} />
-          <Detail label="Mock GPS" value={location.isMockLocationDetected ? 'Phát hiện giả lập!' : 'Hợp lệ'} />
+          <Detail label="Định vị giả lập" value={location.isMockLocationDetected ? 'Phát hiện giả lập!' : 'Hợp lệ'} />
           <Button secondary title="Lấy lại GPS" icon="locate-outline" loading={locating} disabled={busy} onPress={() => { void refreshLocationOnly() }} />
         </View> : photo ? <Button secondary title="Lấy vị trí GPS" icon="locate-outline" loading={locating} disabled={busy} onPress={() => { void refreshLocationOnly() }} /> : null}
 
@@ -327,7 +327,7 @@ function FieldCheckinModal({
         {uploadMutation.error ? <Notice error title={v3Error(uploadMutation.error)} /> : null}
 
         {photo && location && !quotaReached && !expired ? <Button
-          title="Gửi ảnh check-in"
+          title="Gửi ảnh xác minh"
           icon="cloud-upload-outline"
           loading={uploadMutation.isPending}
           disabled={busy || Boolean(validationError)}
@@ -367,7 +367,7 @@ function EvidencePreviewModal({
     <SafeAreaView style={ui.fill}>
       <Screen>
         <Heading
-          title="Chi tiết ảnh check-in"
+          title="Chi tiết ảnh xác minh"
           description={fieldCheckinStatusLabels[evidence.verificationStatus] ?? evidence.verificationStatus}
         />
         {urlQuery.isPending ? <Loading /> : urlQuery.isError ? <View style={ui.smallStack}>
@@ -389,7 +389,7 @@ function EvidencePreviewModal({
           <Detail label="SHA-256" value={shortSha256(evidence.sha256)} />
           <Detail label="Dung lượng" value={formatFileSize(evidence.fileSizeBytes)} />
           {evidence.verificationNote ? <Notice error title="Ghi chú xác minh" description={evidence.verificationNote} /> : null}
-          {evidence.note ? <Detail label="Ghi chú Manager" value={evidence.note} /> : null}
+          {evidence.note ? <Detail label="Ghi chú người vận hành" value={evidence.note} /> : null}
         </View>
 
         <Button secondary title="Mở tọa độ trên Google Maps" icon="map-outline" onPress={() => { void Linking.openURL(mapsUrl) }} />

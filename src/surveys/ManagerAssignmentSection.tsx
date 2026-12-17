@@ -81,28 +81,28 @@ export function ManagerAssignmentSection({ token, order, busy, refresh }: Props)
       value={order.currentFlightDeadlineAt ? `${dateTime(order.currentFlightDeadlineAt)}${order.flightDeadlineDays ? ` (${order.flightDeadlineDays} ngày)` : ''}` : 'Chưa áp dụng'}
     />
     {order.acceptedAt ? <Detail label="Thời điểm nhận đơn" value={dateTime(order.acceptedAt)} /> : null}
-    {order.checkedOutAt ? <Detail label="Thời điểm checkout" value={dateTime(order.checkedOutAt)} /> : null}
+    {order.checkedOutAt ? <Detail label="Thời điểm giải phóng lịch" value={dateTime(order.checkedOutAt)} /> : null}
 
     {isAssigned ? <Notice
       title="Cần xác nhận nhận đơn trước khi đề xuất lịch bay"
-      description="Bấm Nhận đơn để bắt đầu đề xuất lịch bay, hoặc Từ chối kèm lý do để trả đơn về cho System Admin."
+      description="Bấm Nhận đơn để bắt đầu đề xuất lịch bay, hoặc Từ chối kèm lý do để trả đơn về cho quản trị viên."
     /> : null}
 
     {isAccepted && isOverdue ? <Notice
       error
       title="Đơn đã quá hạn hoàn thành lịch bay"
-      description="Gửi Yêu cầu gia hạn (chờ Admin duyệt) nếu cần đặt/đổi lịch bay mới, hoặc gửi Giải trình quá hạn kèm ảnh minh chứng để mở khóa nút Checkout."
+      description="Gửi Yêu cầu gia hạn (chờ quản trị viên duyệt) nếu cần đặt/đổi lịch bay mới, hoặc gửi Giải trình quá hạn kèm ảnh minh chứng để mở khóa nút Giải phóng lịch bay."
     /> : null}
 
     {isCheckedOut ? <Notice
-      title="Đã checkout giải phóng lịch bay"
+      title="Đã giải phóng lịch bay"
       description="Bạn đã trở về trạng thái Sẵn sàng nhận đơn mới và vẫn giữ quyền kiểm duyệt kết quả cho đơn này."
     /> : null}
 
     {isAssigned ? <Button title="Nhận đơn" icon="checkmark-circle-outline" disabled={busy} onPress={() => setModal('accept')} /> : null}
     {canDecline ? <Button secondary title="Từ chối nhận đơn" icon="close-circle-outline" disabled={busy} onPress={() => setModal('decline')} /> : null}
     {isAccepted ? <Button
-      title="Checkout giải phóng lịch"
+      title="Giải phóng lịch bay"
       icon="log-out-outline"
       secondary={!order.canCheckout}
       disabled={busy || !order.canCheckout}
@@ -113,8 +113,8 @@ export function ManagerAssignmentSection({ token, order, busy, refresh }: Props)
 
     {isAccepted && !order.canCheckout ? <Text style={ui.muted}>
       {isOverdue
-        ? 'Nút Checkout mở sau khi đơn hoàn tất bay/chốt dữ liệu và đã gửi Giải trình quá hạn kèm minh chứng.'
-        : 'Nút Checkout chỉ mở sau khi hoàn tất bay và chốt bộ dữ liệu đầu vào.'}
+        ? 'Nút Giải phóng lịch bay mở sau khi đơn hoàn tất bay/chốt dữ liệu và đã gửi Giải trình quá hạn kèm minh chứng.'
+        : 'Nút Giải phóng lịch bay chỉ mở sau khi hoàn tất bay và chốt bộ dữ liệu đầu vào.'}
     </Text> : null}
 
     {overruns.data && overruns.data.length > 0 ? <View style={ui.smallStack}>
@@ -131,13 +131,13 @@ export function ManagerAssignmentSection({ token, order, busy, refresh }: Props)
         {item.approvedExtensionDays ? <Text style={ui.muted}>Duyệt thêm: {item.approvedExtensionDays} ngày</Text> : null}
         {item.newFlightDeadlineAt ? <Text style={ui.muted}>Hạn mới: {dateTime(item.newFlightDeadlineAt)}</Text> : null}
         {item.overdueDurationMinutes > 0 ? <Text style={ui.muted}>{formatOverdueDuration(item.overdueDurationMinutes)}</Text> : null}
-        {item.reviewNote ? <Text style={ui.text}>Ghi chú Admin: {item.reviewNote}</Text> : null}
+        {item.reviewNote ? <Text style={ui.text}>Ghi chú quản trị viên: {item.reviewNote}</Text> : null}
       </View>)}
     </View> : null}
 
     {modal === 'accept' ? <AssignmentSheet
       title="Xác nhận nhận đơn khảo sát"
-      description="Sau khi nhận đơn, bạn có thể đề xuất lịch bay cho Owner và triển khai khảo sát."
+      description="Sau khi nhận đơn, bạn có thể đề xuất lịch bay cho chủ vườn và triển khai khảo sát."
       okText="Xác nhận nhận đơn"
       fieldLabel="Ghi chú nhận đơn (không bắt buộc)"
       required={false}
@@ -148,7 +148,7 @@ export function ManagerAssignmentSection({ token, order, busy, refresh }: Props)
 
     {modal === 'decline' ? <AssignmentSheet
       title="Từ chối nhận đơn khảo sát"
-      description="Đơn sẽ được trả về cho System Admin phân công lại và trạng thái của bạn sẽ trở về Sẵn sàng."
+      description="Đơn sẽ được trả về cho quản trị viên phân công lại và trạng thái của bạn sẽ trở về Sẵn sàng."
       okText="Xác nhận từ chối"
       fieldLabel="Lý do từ chối"
       required
@@ -162,9 +162,9 @@ export function ManagerAssignmentSection({ token, order, busy, refresh }: Props)
     /> : null}
 
     {modal === 'checkout' ? <AssignmentSheet
-      title="Checkout giải phóng lịch bay"
+      title="Giải phóng lịch bay"
       description="Trạng thái của bạn sẽ chuyển về Sẵn sàng nhận lịch bay mới. Bạn vẫn giữ quyền kiểm duyệt kết quả cho đơn này."
-      okText="Xác nhận Checkout"
+      okText="Xác nhận giải phóng lịch"
       fieldLabel="Ghi chú bàn giao bay (không bắt buộc)"
       required={false}
       onSubmit={(value, operationId) => checkoutAssignedOrder(token, order.surveyOrderId, { expectedOrderVersion: order.orderVersion, operationId, note: value || null })}
@@ -305,8 +305,8 @@ function OverrunSheet({
         <Heading
           title={kind === 'EXTENSION_REQUEST' ? 'Xin gia hạn hạn bay' : 'Gửi giải trình quá hạn bay'}
           description={kind === 'EXTENSION_REQUEST'
-            ? 'Yêu cầu gia hạn cần System Admin duyệt trước khi đặt/đổi lịch vượt mốc hạn hiện tại.'
-            : 'Sau khi gửi giải trình quá hạn kèm minh chứng, nút Checkout sẽ được mở khóa.'}
+            ? 'Yêu cầu gia hạn cần quản trị viên duyệt trước khi đặt/đổi lịch vượt mốc hạn hiện tại.'
+            : 'Sau khi gửi giải trình quá hạn kèm minh chứng, nút Giải phóng lịch bay sẽ được mở khóa.'}
         />
 
         {kind === 'EXTENSION_REQUEST' ? <Field
